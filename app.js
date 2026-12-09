@@ -725,6 +725,23 @@ function somarValores(lista) {
   return lista.reduce((s, p) => s + (Number(p.valorLiquido) || 0), 0);
 }
 
+// Devolução de um registro: quanto o valor original excede o valor líquido
+function devolucaoDe(p) {
+  return Math.max(0, (Number(p.valorOriginal) || 0) - (Number(p.valorLiquido) || 0));
+}
+
+function ehDevolucao(p) {
+  return devolucaoDe(p) > 0;
+}
+
+function somarOriginal(lista) {
+  return lista.reduce((s, p) => s + (Number(p.valorOriginal) || 0), 0);
+}
+
+function somarDevolvido(lista) {
+  return lista.reduce((s, p) => s + devolucaoDe(p), 0);
+}
+
 function percentual(parte, total) {
   if (!total) return 0;
   return Math.round((parte / total) * 100);
@@ -757,16 +774,24 @@ function cardResumo(classe, rotulo, valor, complemento) {
   `;
 }
 
-let periodoEvolucaoMeses = 6;
-
-function miniStat(rotulo, valor, classe) {
+// Cartão de indicador (KPI) do dashboard
+function kpiCard(classe, rotulo, icone, valor, sub, badge) {
   return `
-    <div class="dash-mini">
-      <span class="dash-mini-rotulo">${rotulo}</span>
-      <span class="dash-mini-valor ${classe || ''}">${valor}</span>
+    <div class="resumo-card kpi ${classe}">
+      <div class="kpi-topo">
+        <span class="label">${rotulo}</span>
+        <span class="kpi-icone" aria-hidden="true">${icone}</span>
+      </div>
+      <div class="kpi-meio">
+        <div class="valor-num">${valor}</div>
+        ${badge ? `<span class="kpi-badge">${badge}</span>` : ''}
+      </div>
+      ${sub ? `<div class="valor-sub">${sub}</div>` : ''}
     </div>
   `;
 }
+
+let periodoEvolucaoMeses = 6;
 
 function renderizarDashboard() {
   const selectMes = document.getElementById('filtroDashboardMes');
@@ -789,20 +814,11 @@ function renderizarDashboard() {
 
   const lista = filtrarDashboard(pendencias);
 
-  const total = lista.length;
-  // Qualquer status diferente de "Resolvido" conta como pendente/em aberto
-  const pendentes = lista.filter(p => p.status !== 'Resolvido');
-  const resolvidos = lista.filter(p => p.status === 'Resolvido');
-  const valorTotal = somarValores(lista);
-
-  const aPagar = lista.filter(p => p.setor === 'A Pagar');
-  const aReceber = lista.filter(p => p.setor === 'A Receber');
-  const valorPagar = somarValores(aPagar);
-  const valorReceber = somarValores(aReceber);
-  const saldo = valorReceber - valorPagar;
-
-  const hoje = dataHojeISO();
-  const atrasadas = pendentes.filter(p => p.dataPagamento && p.dataPagamento < hoje);
+  const pago = somarOriginal(lista);
+  const devolvido = somarDevolvido(lista);
+  const liquido = somarValores(lista);
+  const totalDevolucoes = lista.filter(ehDevolucao).length;
+  const taxaDevolucao = percentual(devolvido, pago);
 
   const periodo = document.getElementById('dashboardPeriodo');
   if (periodo) {
@@ -812,47 +828,18 @@ function renderizarDashboard() {
   }
 
   document.getElementById('resumoContainer').innerHTML = [
-    cardResumo(
-      'valor',
-      'Valor Líquido',
-      formatarMoedaStr(valorTotal),
-      total ? `Ticket médio: ${formatarMoedaStr(valorTotal / total)}` : 'Sem lançamentos'
-    ),
-    cardResumo(
-      'total',
-      'Total de Pendências',
-      total,
-      `${pendentes.length} pendente(s) · ${resolvidos.length} resolvida(s)`
-    ),
-    cardResumo(
-      'pagar',
-      'A Pagar',
-      formatarMoedaStr(valorPagar),
-      `${aPagar.length} pendência(s)`
-    ),
-    cardResumo(
-      'receber',
-      'A Receber',
-      formatarMoedaStr(valorReceber),
-      `${aReceber.length} pendência(s)`
-    ),
+    kpiCard('pago', 'Total pago', '💳', formatarMoedaStr(pago), 'Soma dos pagamentos no período'),
+    kpiCard('devolvido', 'Total devolvido', '🔄', formatarMoedaStr(devolvido), '', `${taxaDevolucao}% do pago`),
+    kpiCard('liquido', 'Valor líquido', '⚖️', formatarMoedaStr(liquido), 'Pago menos devolvido'),
+    kpiCard('devolucoes', 'Devoluções', '📋', String(totalDevolucoes), 'Registros no período'),
   ].join('');
 
-  const resumoMini = document.getElementById('resumoMini');
-  if (resumoMini) {
-    resumoMini.innerHTML = [
-      miniStat('Pendentes', pendentes.length, 'alerta'),
-      miniStat('Resolvidas', resolvidos.length, 'ok'),
-      miniStat('Em atraso', atrasadas.length, atrasadas.length ? 'perigo' : ''),
-      miniStat('Saldo', formatarMoedaStr(saldo), saldo >= 0 ? 'ok' : 'perigo'),
-    ].join('');
-  }
-
-  renderizarGraficoEvolucao();
-  renderizarGraficoSetor(lista);
-  renderizarGraficoStatus(lista);
-  renderizarGraficoBanco(lista);
-  renderizarGraficoResponsavel(lista);
+  renderizarGraficoDevolucoes();
+  renderizarTopFornecedores(lista);
+  renderizarTaxaDevolucao(pago, devolvido);
+  renderizarDevolucoesPorBanco(lista);
+  renderizarUltimasDevolucoes(lista);
+  renderizarDevolucoesPorFilial(lista);
 }
 
 function ultimosMeses(base, quantidade) {
@@ -904,7 +891,7 @@ function passoEscala(valor) {
   return passo * base;
 }
 
-function renderizarGraficoEvolucao() {
+function renderizarGraficoDevolucoes() {
   const el = document.getElementById('graficoEvolucao');
   if (!el) return;
 
@@ -922,14 +909,18 @@ function renderizarGraficoEvolucao() {
     meses = todos.length ? todos : ultimosMeses(base, 6);
   }
 
-  const itens = meses.map(mes => ({
-    mes,
-    valor: somarValores(dados.filter(p => mesAno(p.dataPagamento) === mes)),
-  }));
+  const itens = meses.map(mes => {
+    const doMes = dados.filter(p => mesAno(p.dataPagamento) === mes);
+    return {
+      mes,
+      pago: somarOriginal(doMes),
+      devolvido: somarDevolvido(doMes),
+    };
+  });
 
-  const maiorValor = Math.max(...itens.map(i => i.valor), 0);
+  const maiorValor = Math.max(...itens.map(i => i.pago), 0);
   if (!maiorValor) {
-    el.innerHTML = '<div class="grafico-vazio">Sem valores no período.</div>';
+    el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
     return;
   }
 
@@ -956,17 +947,16 @@ function renderizarGraficoEvolucao() {
     ? padding.left + chartW / 2
     : padding.left + (indice * chartW) / (itens.length - 1);
   const y = (valor) => padding.top + (1 - valor / escalaMaxima) * chartH;
-  const pontos = itens.map((item, indice) => ({ x: x(indice), y: y(item.valor) }));
-  // Evita rótulos sobrepostos em telas estreitas
-  const espacoRotulo = chartW / Math.max(1, itens.length - 1);
-  const passoRotulo = Math.max(1, Math.ceil(46 / Math.max(1, espacoRotulo)));
-  const linha = criarCurvaLinha(pontos);
+
+  const pontosPago = itens.map((item, indice) => ({ x: x(indice), y: y(item.pago) }));
+  const pontosDevolvido = itens.map((item, indice) => ({ x: x(indice), y: y(item.devolvido) }));
+  const linhaPago = criarCurvaLinha(pontosPago);
+  const linhaDevolvido = criarCurvaLinha(pontosDevolvido);
   const baseArea = padding.top + chartH;
-  const area = itens.length > 1
-    ? `${linha} L ${pontos[pontos.length - 1].x.toFixed(2)} ${baseArea.toFixed(2)} L ${pontos[0].x.toFixed(2)} ${baseArea.toFixed(2)} Z`
+  const areaPago = itens.length > 1
+    ? `${linhaPago} L ${pontosPago[pontosPago.length - 1].x.toFixed(2)} ${baseArea.toFixed(2)} L ${pontosPago[0].x.toFixed(2)} ${baseArea.toFixed(2)} Z`
     : '';
 
-  const mostrarValores = width >= 680;
   const mostrarAno = width >= 560;
   const rotuloMes = (mes) => {
     const rotulo = labelMesAno(mes);
@@ -976,39 +966,38 @@ function renderizarGraficoEvolucao() {
     const rotulo = formatarMoedaCurta(valor);
     return width < 420 ? rotulo.replace(/^R\$\s*/, '') : rotulo;
   };
+  // Evita rótulos sobrepostos em telas estreitas
+  const espacoRotulo = chartW / Math.max(1, itens.length - 1);
+  const passoRotulo = Math.max(1, Math.ceil(46 / Math.max(1, espacoRotulo)));
 
   el.innerHTML = `
-    <svg class="grafico-evolucao-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Evolução mensal do valor líquido">
+    <svg class="grafico-evolucao-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Pagamentos e devoluções ao longo do tempo">
       <defs>
-        <linearGradient id="gradEvolucao" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#fd6500" stop-opacity="0.38" />
-          <stop offset="100%" stop-color="#fd6500" stop-opacity="0.02" />
-        </linearGradient>
-        <linearGradient id="linhaEvolucao" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#f59e0b" />
-          <stop offset="55%" stop-color="#fd6500" />
-          <stop offset="100%" stop-color="#c2410c" />
+        <linearGradient id="gradPago" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.30" />
+          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       ${ticks.map(valor => `
         <line x1="${padding.left}" y1="${y(valor).toFixed(2)}" x2="${(padding.left + chartW).toFixed(2)}" y2="${y(valor).toFixed(2)}" stroke="rgba(148,163,184,.14)" stroke-width="1" />
         <text x="${padding.left - 10}" y="${y(valor).toFixed(2)}" text-anchor="end" dominant-baseline="middle" font-size="10.5">${rotuloEixo(valor)}</text>
       `).join('')}
-      ${area ? `<path d="${area}" fill="url(#gradEvolucao)" />` : ''}
-      ${itens.length > 1 ? `<path d="${linha}" fill="none" stroke="url(#linhaEvolucao)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+      ${areaPago ? `<path d="${areaPago}" fill="url(#gradPago)" />` : ''}
+      ${itens.length > 1 ? `<path d="${linhaDevolvido}" fill="none" stroke="#ec4899" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+      ${itens.length > 1 ? `<path d="${linhaPago}" fill="none" stroke="#3b82f6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${itens.map((item, indice) => {
         const ancora = itens.length === 1 ? 'middle' : indice === 0 ? 'start' : indice === itens.length - 1 ? 'end' : 'middle';
-        const valorY = Math.max(pontos[indice].y - 13, padding.top - 20);
-
         return `
-          <circle cx="${pontos[indice].x.toFixed(2)}" cy="${pontos[indice].y.toFixed(2)}" r="5"
-            class="ponto-evolucao"
-            onclick="selecionarMesEvolucao('${esc(item.mes)}')" data-mes="${esc(item.mes)}" style="cursor:pointer">
-            <title>${esc(labelMesAno(item.mes))}: ${esc(formatarMoedaStr(item.valor))}</title>
+          <circle cx="${pontosPago[indice].x.toFixed(2)}" cy="${pontosPago[indice].y.toFixed(2)}" r="4.5"
+            class="ponto-pago" onclick="selecionarMesEvolucao('${esc(item.mes)}')" style="cursor:pointer">
+            <title>${esc(labelMesAno(item.mes))} · Pago: ${esc(formatarMoedaStr(item.pago))}</title>
           </circle>
-          ${mostrarValores ? `<text x="${pontos[indice].x.toFixed(2)}" y="${valorY.toFixed(2)}" text-anchor="${ancora}" font-size="10.5" class="valor-ponto">${formatarMoedaCurta(item.valor)}</text>` : ''}
+          <circle cx="${pontosDevolvido[indice].x.toFixed(2)}" cy="${pontosDevolvido[indice].y.toFixed(2)}" r="4.5"
+            class="ponto-devolvido" onclick="selecionarMesEvolucao('${esc(item.mes)}')" style="cursor:pointer">
+            <title>${esc(labelMesAno(item.mes))} · Devolvido: ${esc(formatarMoedaStr(item.devolvido))}</title>
+          </circle>
           ${(itens.length - 1 - indice) % passoRotulo === 0
-            ? `<text x="${pontos[indice].x.toFixed(2)}" y="${height - 18}" text-anchor="${ancora}" font-size="${width < 480 ? 10 : 11}">${rotuloMes(item.mes)}</text>`
+            ? `<text x="${pontosPago[indice].x.toFixed(2)}" y="${height - 18}" text-anchor="${ancora}" font-size="${width < 480 ? 10 : 11}">${rotuloMes(item.mes)}</text>`
             : ''}
         `;
       }).join('')}
@@ -1021,18 +1010,10 @@ function selecionarPeriodoEvolucao(meses) {
   document.querySelectorAll('#periodosEvolucao .dash-periodo-btn').forEach(btn => {
     btn.classList.toggle('ativo', Number(btn.dataset.meses) === periodoEvolucaoMeses);
   });
-  renderizarGraficoEvolucao();
+  renderizarGraficoDevolucoes();
 }
 
 function selecionarMesEvolucao(mes) {
-  const dados = filtrarSemMes(pendencias);
-  const doMes = dados.filter(p => mesAno(p.dataPagamento) === mes);
-
-  mostrarDetalheGrafico('evolucao', {
-    mes,
-    valor: somarValores(doMes),
-    quantidade: doMes.length,
-  });
   abrirDetalheEmNovaGuia('evolucao', mes, 'dashboard');
 }
 
@@ -1076,63 +1057,6 @@ function donutHTML(itens, rotuloCentro, valorCentro, formatador) {
       </div>
     </div>
   `;
-}
-
-// Descobre qual fatia do donut foi clicada a partir do ângulo do clique
-function itemDonutClicado(evento, itens) {
-  const donut = evento.target.closest('.donut');
-  if (!donut) return null;
-
-  const rect = donut.getBoundingClientRect();
-  if (!rect.width || !rect.height) return null;
-
-  const x = evento.clientX - rect.left - rect.width / 2;
-  const y = evento.clientY - rect.top - rect.height / 2;
-
-  // Clique no miolo (área central) não seleciona nenhuma fatia
-  const raio = rect.width / 2;
-  if (Math.hypot(x, y) < raio * 0.7) return null;
-
-  let angulo = (Math.atan2(y, x) * 180) / Math.PI + 90;
-  if (angulo < 0) angulo += 360;
-
-  const total = itens.reduce((soma, item) => soma + item.valor, 0);
-  if (!total) return null;
-
-  let acumulado = 0;
-  for (const item of itens) {
-    acumulado += item.valor;
-    if (angulo <= (acumulado / total) * 360) return item;
-  }
-  return itens[itens.length - 1] || null;
-}
-
-const PALETA_GRAFICOS = [
-  '#fd6500', '#f59e0b', '#16a34a', '#0ea5e9',
-  '#dc2626', '#c2410c', '#84cc16', '#64748b',
-];
-
-function corDoSetor(nome) {
-  if (nome === 'A Pagar') return '#dc2626';
-  if (nome === 'A Receber') return '#fd6500';
-  if (nome === 'Sem setor') return '#94a3b8';
-
-  const indice = opcoes.setores.findIndex(
-    item => item.toLowerCase() === nome.toLowerCase()
-  );
-  const base = indice >= 0 ? indice : nome.length;
-  return PALETA_GRAFICOS[base % PALETA_GRAFICOS.length];
-}
-
-function corDoStatus(nome) {
-  if (nome === 'Pendente') return '#f59e0b';
-  if (nome === 'Resolvido') return '#16a34a';
-
-  const indice = opcoes.status.findIndex(
-    item => item.toLowerCase() === nome.toLowerCase()
-  );
-  const base = indice >= 0 ? indice : nome.length;
-  return PALETA_GRAFICOS[base % PALETA_GRAFICOS.length];
 }
 
 // ============================================================
@@ -1392,297 +1316,199 @@ function renderizarTabelaDetalhe(lista) {
   `).join('');
 }
 
-function mostrarDetalheGrafico(tipo, item, total) {
-  const el = document.getElementById('detalheGrafico');
-  if (!el) return;
-
-  if (!item) {
-    el.innerHTML = '<div class="detalhe-vazio">Selecione um ponto, setor, status ou barra para ver detalhes.</div>';
-    return;
-  }
-
-  let html = '';
-
-  if (tipo === 'evolucao') {
-    html = `
-      <div class="detalhe-conteudo">
-        <h4>Evolução mensal</h4>
-        <p><strong>Mês:</strong> ${labelMesAno(item.mes)}</p>
-        <p><strong>Valor líquido:</strong> ${formatarMoedaStr(item.valor)}</p>
-        <p><strong>Pendências:</strong> ${item.quantidade || 0}</p>
-      </div>
-    `;
-  } else if (tipo === 'setor') {
-    html = `
-      <div class="detalhe-conteudo">
-        <h4>Setor</h4>
-        <p><strong>Setor:</strong> ${esc(item.nome)}</p>
-        <p><strong>Valor líquido:</strong> ${formatarMoedaStr(item.valor)}</p>
-        <p><strong>Pendências:</strong> ${item.quantidade || 0}</p>
-        <p><strong>Participação:</strong> ${percentual(item.valor, total || somarValores(pendencias))}%</p>
-      </div>
-    `;
-  } else if (tipo === 'status') {
-    html = `
-      <div class="detalhe-conteudo">
-        <h4>Status</h4>
-        <p><strong>Status:</strong> ${esc(item.nome)}</p>
-        <p><strong>Pendências:</strong> ${item.valor}</p>
-        <p><strong>Participação:</strong> ${percentual(item.valor, total || 1)}%</p>
-      </div>
-    `;
-  } else if (tipo === 'banco' || tipo === 'responsavel') {
-    const rotulo = tipo === 'banco' ? 'Banco' : 'Responsável';
-    html = `
-      <div class="detalhe-conteudo">
-        <h4>${rotulo}</h4>
-        <p><strong>Categoria:</strong> ${esc(item.nome)}</p>
-        <p><strong>Valor líquido:</strong> ${formatarMoedaStr(item.valor)}</p>
-        <p><strong>Pendências:</strong> ${item.quantidade || 0}</p>
-        <p><strong>Participação:</strong> ${percentual(item.valor, total || somarValores(pendencias))}%</p>
-      </div>
-    `;
-  }
-
-  el.innerHTML = html;
-}
-
-function mostrarDetalheSetor(nome) {
-  const lista = filtrarDashboard(pendencias);
-  const subset = lista.filter(p => (p.setor || 'Sem setor') === nome);
-  const valor = somarValores(subset);
-  mostrarDetalheGrafico('setor', {
-    nome,
-    valor,
-    quantidade: subset.length,
-  }, somarValores(lista));
-}
-
-function mostrarDetalheStatus(nome) {
-  const lista = filtrarDashboard(pendencias);
-  const subset = lista.filter(p => (p.status || 'Sem status') === nome);
-  mostrarDetalheGrafico('status', {
-    nome,
-    valor: subset.length,
-  }, lista.length);
-}
-
-function mostrarDetalheBanco(nome) {
-  const lista = filtrarDashboard(pendencias);
-  const subset = lista.filter(p => (p.banco || 'Não informado') === nome);
-  const valor = somarValores(subset);
-  mostrarDetalheGrafico('banco', {
-    nome,
-    valor,
-    quantidade: subset.length,
-  }, somarValores(lista));
-}
-
-function mostrarDetalheResponsavel(nome) {
-  const lista = filtrarDashboard(pendencias);
-  const subset = lista.filter(p => (p.responsavel || 'Sem responsável') === nome);
-  const valor = somarValores(subset);
-  mostrarDetalheGrafico('responsavel', {
-    nome,
-    valor,
-    quantidade: subset.length,
-  }, somarValores(lista));
-}
-
-function renderizarGraficoSetor(lista) {
-  const el = document.getElementById('graficoSetor');
+// ---------- Top fornecedores por valor devolvido ----------
+function renderizarTopFornecedores(lista) {
+  const el = document.getElementById('graficoFornecedores');
   if (!el) return;
 
   const mapa = new Map();
-  lista.forEach(p => {
-    const nome = p.setor || 'Sem setor';
-    const atual = mapa.get(nome) || { nome, valor: 0 };
-    atual.valor += Number(p.valorLiquido) || 0;
-    mapa.set(nome, atual);
-  });
-
-  const itens = Array.from(mapa.values())
-    .filter(item => item.valor > 0)
-    .sort((a, b) => b.valor - a.valor)
-    .map(item => ({ ...item, cor: corDoSetor(item.nome) }));
-
-  const total = itens.reduce((s, i) => s + i.valor, 0);
-  if (!itens.length) {
-    el.innerHTML = '<div class="grafico-vazio">Sem dados para exibir.</div>';
-    return;
-  }
-
-  const maximo = Math.max(...itens.map(i => i.valor), 0);
-  el.innerHTML = `
-    <div class="setor-barras" role="img" aria-label="Valor líquido por setor">
-      ${itens.map(item => {
-        const altura = maximo ? Math.max((item.valor / maximo) * 100, 8) : 0;
-        return `
-          <button type="button" class="setor-barra-item"
-            data-nome="${esc(item.nome)}"
-            title="${esc(item.nome)}: ${formatarMoedaStr(item.valor)} (${percentual(item.valor, total)}%)">
-            <span class="setor-barra-valor">${formatarMoedaCurta(item.valor)}</span>
-            <span class="setor-barra-trilha">
-              <span class="setor-barra-fill" style="height:${altura.toFixed(1)}%;background:${item.cor}"></span>
-            </span>
-            <span class="setor-barra-nome">${esc(item.nome)}</span>
-          </button>
-        `;
-      }).join('')}
-    </div>
-  `;
-
-  el.onclick = (e) => {
-    const itemEl = e.target.closest('.setor-barra-item');
-    if (!itemEl) return;
-    const nome = itemEl.dataset.nome;
-    mostrarDetalheSetor(nome);
-    abrirDetalheEmNovaGuia('setor', nome, 'dashboard');
-  };
-}
-
-function renderizarGraficoStatus(lista) {
-  const el = document.getElementById('graficoStatus');
-  if (!el) return;
-
-  const mapa = new Map();
-  lista.forEach(p => {
-    const nome = p.status || 'Sem status';
-    const atual = mapa.get(nome) || { nome, valor: 0 };
-    atual.valor += 1;
-    mapa.set(nome, atual);
-  });
-
-  const itens = Array.from(mapa.values())
-    .sort((a, b) => b.valor - a.valor)
-    .map(item => ({ ...item, cor: corDoStatus(item.nome) }));
-
-  const resolvidos = lista.filter(p => p.status === 'Resolvido').length;
-  const taxaResolucao = percentual(resolvidos, lista.length);
-
-  el.innerHTML = donutHTML(
-    itens,
-    'resolvidas',
-    `${taxaResolucao}%`,
-    valor => String(valor)
-  );
-
-  el.onclick = (e) => {
-    const itemEl = e.target.closest('.legenda-item');
-    const item = itemEl ? { nome: itemEl.dataset.nome } : itemDonutClicado(e, itens);
-    if (!item) return;
-    mostrarDetalheStatus(item.nome);
-    abrirDetalheEmNovaGuia('status', item.nome, 'dashboard');
-  };
-}
-
-function renderizarGraficoBanco(lista) {
-  const el = document.getElementById('graficoBanco');
-  if (!el) return;
-
-  if (!lista.length) {
-    el.innerHTML = '<div class="grafico-vazio">Sem dados para exibir.</div>';
-    return;
-  }
-
-  const mapa = new Map();
-  lista.forEach(p => {
-    const nome = p.banco || 'Não informado';
+  lista.filter(ehDevolucao).forEach(p => {
+    const nome = p.fornecedor || 'Sem fornecedor';
     const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0 };
-    atual.valor += Number(p.valorLiquido) || 0;
+    atual.valor += devolucaoDe(p);
     atual.quantidade += 1;
     mapa.set(nome, atual);
   });
 
-  const itens = Array.from(mapa.values()).sort((a, b) => b.valor - a.valor).slice(0, 6);
+  const itens = Array.from(mapa.values())
+    .sort((a, b) => b.valor - a.valor)
+    .slice(0, 5);
+
+  if (!itens.length) {
+    el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
+    return;
+  }
+
   const maximo = Math.max(...itens.map(i => i.valor), 0);
-  const valorTotal = somarValores(lista);
 
   el.innerHTML = `
     <div class="bancos-lista">
-      ${itens.map(item => {
-        const largura = maximo
-          ? Math.max((item.valor / maximo) * 100, 2)
-          : 0;
-        return `
-          <div class="banco-item" data-nome="${esc(item.nome)}">
-            <div class="banco-topo">
-              <span class="banco-nome">🏦 ${esc(item.nome)}</span>
-              <span class="banco-valor">${formatarMoedaStr(item.valor)}</span>
-            </div>
-            <div class="banco-trilha">
-              <div class="banco-barra" style="width:${largura}%"></div>
-            </div>
-            <div class="banco-rodape">
-              ${item.quantidade} pendência(s) · ${percentual(item.valor, valorTotal)}% do valor
-            </div>
+      ${itens.map(item => `
+        <div class="banco-item">
+          <div class="banco-topo">
+            <span class="banco-nome">🏢 ${esc(item.nome)}</span>
+            <span class="banco-valor">${formatarMoedaStr(item.valor)}</span>
           </div>
-        `;
-      }).join('')}
+          <div class="banco-trilha">
+            <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
+          </div>
+          <div class="banco-rodape">${item.quantidade} devolução(ões)</div>
+        </div>
+      `).join('')}
     </div>
   `;
-
-  el.onclick = (e) => {
-    const itemEl = e.target.closest('.banco-item');
-    if (!itemEl) return;
-    const nome = itemEl.dataset.nome;
-    mostrarDetalheBanco(nome);
-    abrirDetalheEmNovaGuia('banco', nome, 'dashboard');
-  };
 }
 
-function renderizarGraficoResponsavel(lista) {
-  const el = document.getElementById('graficoResponsavel');
+// ---------- Taxa de devolução (rosca) ----------
+function renderizarTaxaDevolucao(pago, devolvido) {
+  const el = document.getElementById('graficoTaxa');
   if (!el) return;
 
-  if (!lista.length) {
-    el.innerHTML = '<div class="grafico-vazio">Sem dados para exibir.</div>';
+  if (!pago) {
+    el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
     return;
   }
 
+  const taxa = percentual(devolvido, pago);
+  const itens = [
+    { nome: 'Devolvido', valor: devolvido, cor: '#ec4899' },
+    { nome: 'Pago', valor: Math.max(pago - devolvido, 0), cor: '#3b82f6' },
+  ];
+
+  el.innerHTML = donutHTML(itens, 'DEVOLVIDO', `${taxa}%`, formatarMoedaCurta);
+}
+
+// ---------- Devoluções por banco ----------
+function renderizarDevolucoesPorBanco(lista) {
+  const el = document.getElementById('graficoBanco');
+  if (!el) return;
+
   const mapa = new Map();
-  lista.forEach(p => {
-    const nome = p.responsavel || 'Sem responsável';
+  lista.filter(ehDevolucao).forEach(p => {
+    const nome = p.banco || 'Não informado';
     const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0 };
-    atual.valor += Number(p.valorLiquido) || 0;
+    atual.valor += devolucaoDe(p);
     atual.quantidade += 1;
     mapa.set(nome, atual);
   });
 
   const itens = Array.from(mapa.values()).sort((a, b) => b.valor - a.valor).slice(0, 6);
+  if (!itens.length) {
+    el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
+    return;
+  }
+
   const maximo = Math.max(...itens.map(i => i.valor), 0);
-  const valorTotal = somarValores(lista);
+  const total = itens.reduce((s, i) => s + i.valor, 0);
 
   el.innerHTML = `
-    <div class="responsavel-lista">
-      ${itens.map(item => {
-        const largura = maximo
-          ? Math.max((item.valor / maximo) * 100, 2)
-          : 0;
-        return `
-          <div class="banco-item" data-nome="${esc(item.nome)}">
-            <div class="banco-topo">
-              <span class="banco-nome">👤 ${esc(item.nome)}</span>
-              <span class="banco-valor">${formatarMoedaStr(item.valor)}</span>
-            </div>
-            <div class="banco-trilha">
-              <div class="banco-barra" style="width:${largura}%"></div>
-            </div>
-            <div class="banco-rodape">
-              ${item.quantidade} pendência(s) · ${percentual(item.valor, valorTotal)}% do valor
-            </div>
+    <div class="bancos-lista">
+      ${itens.map(item => `
+        <div class="banco-item" data-nome="${esc(item.nome)}">
+          <div class="banco-topo">
+            <span class="banco-nome">🏦 ${esc(item.nome)}</span>
+            <span class="banco-valor">${formatarMoedaStr(item.valor)}</span>
           </div>
-        `;
-      }).join('')}
+          <div class="banco-trilha">
+            <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
+          </div>
+          <div class="banco-rodape">
+            ${item.quantidade} devolução(ões) · ${percentual(item.valor, total)}% do total
+          </div>
+        </div>
+      `).join('')}
     </div>
   `;
 
   el.onclick = (e) => {
     const itemEl = e.target.closest('.banco-item');
     if (!itemEl) return;
-    const nome = itemEl.dataset.nome;
-    mostrarDetalheResponsavel(nome);
-    abrirDetalheEmNovaGuia('responsavel', nome, 'dashboard');
+    abrirDetalheEmNovaGuia('banco', itemEl.dataset.nome, 'dashboard');
+  };
+}
+
+// ---------- Últimas devoluções ----------
+function renderizarUltimasDevolucoes(lista) {
+  const el = document.getElementById('listaUltimas');
+  if (!el) return;
+
+  const ultimas = lista
+    .filter(ehDevolucao)
+    .sort((a, b) => String(b.dataPagamento || '').localeCompare(String(a.dataPagamento || '')))
+    .slice(0, 5);
+
+  if (!ultimas.length) {
+    el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="ultimas-lista">
+      ${ultimas.map(p => `
+        <button type="button" class="ultima-item" data-id="${esc(p.id)}">
+          <span class="ultima-info">
+            <span class="ultima-nome">${esc(p.fornecedor || 'Sem fornecedor')}</span>
+            <span class="ultima-meta">${p.dataPagamento ? esc(formatarData(p.dataPagamento)) : '—'}${p.banco ? ' · ' + esc(p.banco) : ''}</span>
+          </span>
+          <span class="ultima-valor">${formatarMoedaStr(devolucaoDe(p))}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  el.onclick = (e) => {
+    const itemEl = e.target.closest('.ultima-item');
+    if (!itemEl) return;
+    abrirDetalheEmNovaGuia('pendencia', itemEl.dataset.id, 'dashboard');
+  };
+}
+
+// ---------- Devoluções por filial (responsável) ----------
+function renderizarDevolucoesPorFilial(lista) {
+  const el = document.getElementById('graficoFilial');
+  if (!el) return;
+
+  const mapa = new Map();
+  lista.filter(ehDevolucao).forEach(p => {
+    const nome = p.responsavel || 'Sem responsável';
+    const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0 };
+    atual.valor += devolucaoDe(p);
+    atual.quantidade += 1;
+    mapa.set(nome, atual);
+  });
+
+  const itens = Array.from(mapa.values()).sort((a, b) => b.valor - a.valor).slice(0, 6);
+  if (!itens.length) {
+    el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
+    return;
+  }
+
+  const maximo = Math.max(...itens.map(i => i.valor), 0);
+  const total = itens.reduce((s, i) => s + i.valor, 0);
+
+  el.innerHTML = `
+    <div class="bancos-lista">
+      ${itens.map(item => `
+        <div class="banco-item" data-nome="${esc(item.nome)}">
+          <div class="banco-topo">
+            <span class="banco-nome">👤 ${esc(item.nome)}</span>
+            <span class="banco-valor">${formatarMoedaStr(item.valor)}</span>
+          </div>
+          <div class="banco-trilha">
+            <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
+          </div>
+          <div class="banco-rodape">
+            ${item.quantidade} devolução(ões) · ${percentual(item.valor, total)}% do total
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  el.onclick = (e) => {
+    const itemEl = e.target.closest('.banco-item');
+    if (!itemEl) return;
+    abrirDetalheEmNovaGuia('responsavel', itemEl.dataset.nome, 'dashboard');
   };
 }
 
@@ -2352,7 +2178,7 @@ function selecionarAba(id) {
 
   // Redesenha o gráfico com a largura correta quando o Dashboard volta a ficar visível
   if (ativoDashboard) {
-    requestAnimationFrame(() => renderizarGraficoEvolucao());
+    requestAnimationFrame(() => renderizarGraficoDevolucoes());
   }
 }
 
@@ -2451,7 +2277,7 @@ window.addEventListener('resize', () => {
   clearTimeout(temporizadorGraficoEvolucao);
   temporizadorGraficoEvolucao = setTimeout(() => {
     const el = document.getElementById('graficoEvolucao');
-    if (el && el.offsetParent !== null) renderizarGraficoEvolucao();
+    if (el && el.offsetParent !== null) renderizarGraficoDevolucoes();
   }, 150);
 });
 

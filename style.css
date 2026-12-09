@@ -507,30 +507,6 @@ body {
 .grafico-evolucao-svg .valor-ponto { fill: var(--text); font-weight: 700; }
 .grafico-evolucao-svg line { stroke: var(--border); }
 
-/* ===== DETALHE DO GRÁFICO ===== */
-.detalhe-vazio {
-  padding: 22px 16px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-light);
-}
-
-.detalhe-conteudo h4 {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.detalhe-conteudo p {
-  margin: 6px 0;
-  font-size: 13px;
-  color: var(--text);
-}
-
-.detalhe-conteudo p strong {
-  color: var(--text-light);
-}
-
 /* Donuts */
 .donut-wrap {
   display: flex;
@@ -1203,62 +1179,91 @@ body.modo-detalhe .abas-principais { display: none; }
 .dashboard .resumo-card.pagar { border-left-color: #dc2626; }
 .dashboard .resumo-card.receber { border-left-color: #ea580c; }
 
-/* Faixa de indicadores secundários */
-.dash-mini-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px;
+/* ===== KPIs do dashboard (Total pago / Devolvido / Líquido / Devoluções) ===== */
+.dashboard .resumo-card.kpi {
+  gap: 6px;
+  border-left: 0;
 }
-.dash-mini {
+.dashboard .resumo-card.kpi .valor-sub { margin-top: auto; }
+.kpi-topo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--card);
 }
-.dash-mini-rotulo {
-  font-size: 9.5px;
+.kpi-meio { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.kpi-icone {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 14px;
+  background: rgba(148, 163, 184, .16);
+}
+.kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--text-light);
+  background: rgba(168, 85, 247, .16);
+  color: #a855f7;
 }
-.dash-mini-valor {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--text);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+:root[data-theme="dark"] .kpi-badge { background: rgba(168, 85, 247, .22); color: #c084fc; }
+
+/* Cartão destacado (roxo, como no modelo) */
+.dashboard .resumo-card.kpi.pago {
+  border-color: transparent;
+  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 55%, #7c3aed 100%);
+  box-shadow: 0 14px 30px rgba(139, 92, 246, .32);
+  overflow: hidden;
 }
-.dash-mini-valor.alerta { color: var(--warning); }
-.dash-mini-valor.ok { color: var(--success); }
-.dash-mini-valor.perigo { color: var(--danger); }
-:root[data-theme="dark"] .dash-mini-valor.alerta { color: #fbbf24; }
-:root[data-theme="dark"] .dash-mini-valor.ok { color: #4ade80; }
-:root[data-theme="dark"] .dash-mini-valor.perigo { color: #f87171; }
+.dashboard .resumo-card.kpi.pago::after {
+  content: "";
+  position: absolute;
+  right: -38px;
+  bottom: -52px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .16);
+}
+.dashboard .resumo-card.kpi.pago .kpi-icone { background: rgba(255, 255, 255, .22); }
+.dashboard .resumo-card.kpi.pago .label { color: rgba(255, 255, 255, .84); }
+.dashboard .resumo-card.kpi.pago .valor-num { color: #ffffff; }
+.dashboard .resumo-card.kpi.pago .valor-sub { color: rgba(255, 255, 255, .80); }
+
+/* Chips de ícone dos demais KPIs */
+.kpi.devolvido .kpi-icone { background: rgba(59, 130, 246, .16); color: #3b82f6; }
+.kpi.liquido .kpi-icone { background: rgba(22, 163, 74, .16); color: #16a34a; }
+.kpi.devolucoes .kpi-icone { background: rgba(249, 115, 22, .16); color: #f97316; }
+:root[data-theme="dark"] .kpi.devolvido .kpi-icone { color: #60a5fa; }
+:root[data-theme="dark"] .kpi.liquido .kpi-icone { color: #4ade80; }
+:root[data-theme="dark"] .kpi.devolucoes .kpi-icone { color: #fb923c; }
+.kpi.devolucoes .valor-num { color: #f97316; }
+:root[data-theme="dark"] .kpi.devolucoes .valor-num { color: #fb923c; }
 
 /* Grade principal */
 .dashboard .dashboard-grid {
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-areas:
-    "evolucao banco"
-    "evolucao status"
-    "responsavel setor"
-    "detalhe detalhe";
+    "grafico grafico fornecedores"
+    "grafico grafico taxa"
+    "banco ultimas filial";
   gap: 12px;
   margin-top: 12px;
   align-items: stretch;
 }
-.dashboard .card-evolucao { grid-area: evolucao; grid-column: auto; }
+.dashboard .card-evolucao { grid-area: grafico; grid-column: auto; }
+.dashboard .card-fornecedores { grid-area: fornecedores; }
+.dashboard .card-taxa { grid-area: taxa; }
 .dashboard .card-banco { grid-area: banco; }
-.dashboard .card-status { grid-area: status; }
-.dashboard .card-responsavel { grid-area: responsavel; }
-.dashboard .card-setor { grid-area: setor; }
-.dashboard .card-detalhe { grid-area: detalhe; grid-column: auto; }
+.dashboard .card-ultimas { grid-area: ultimas; }
+.dashboard .card-filial { grid-area: filial; }
 
 .dashboard .dashboard-card {
   display: flex;
@@ -1313,10 +1318,19 @@ body.modo-detalhe .abas-principais { display: none; }
 .dashboard .grafico-evolucao-svg { width: 100%; height: auto; }
 .dashboard .grafico-evolucao-svg text { fill: var(--text-light); }
 .dashboard .grafico-evolucao-svg .valor-ponto { fill: var(--text); }
-.dashboard .grafico-evolucao-svg .ponto-evolucao {
+.dashboard .grafico-evolucao-svg .ponto-pago {
   fill: var(--card);
-  stroke: var(--primary);
+  stroke: #3b82f6;
   stroke-width: 2.5;
+}
+.dashboard .grafico-evolucao-svg .ponto-devolvido {
+  fill: var(--card);
+  stroke: #ec4899;
+  stroke-width: 2.5;
+}
+.dashboard .grafico-evolucao-svg .ponto-pago:hover,
+.dashboard .grafico-evolucao-svg .ponto-devolvido:hover {
+  stroke-width: 3.5;
 }
 
 /* Filtro de período do gráfico */
@@ -1363,24 +1377,19 @@ body.modo-detalhe .abas-principais { display: none; }
 .dashboard .banco-barra { background: linear-gradient(90deg, #fd6500 0%, #f59e0b 100%); }
 .dashboard .banco-rodape { font-size: 9.5px; color: var(--text-light); }
 
-/* Rosca de status */
-.dashboard .card-status .donut-wrap {
+/* Rosca da taxa de devolução */
+.dashboard .card-taxa { min-height: 150px; }
+.dashboard .card-taxa #graficoTaxa {
   flex: 1;
-  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+}
+.dashboard .card-taxa .donut-wrap {
+  flex: 1;
+  min-height: 130px;
   flex-wrap: nowrap;
 }
-.dashboard .card-status .donut-legenda {
-  display: flex;
-  flex: 1 1 96px;
-  gap: 8px;
-  font-size: 10px;
-}
-.dashboard .card-status .legenda-item { gap: 5px; font-size: 10px; }
-.dashboard .card-status .legenda-item:hover { background: rgba(253, 101, 0, .10); }
-.dashboard .card-status .legenda-cor { width: 8px; height: 8px; border-radius: 2px; }
-.dashboard .card-status .legenda-nome { font-weight: 700; color: var(--text); }
-.dashboard .card-status .legenda-valor { font-size: 9px; font-weight: 700; color: var(--text-light); }
-.dashboard .card-status .legenda-pct { font-size: 9px; color: var(--text-light); }
+.dashboard .card-taxa .donut-legenda { display: none; }
 .dashboard .donut { width: min(172px, 82%); max-width: 172px; }
 .dashboard .donut-centro {
   inset: 16%;
@@ -1390,87 +1399,107 @@ body.modo-detalhe .abas-principais { display: none; }
 .dashboard .donut-valor { color: var(--text); font-size: 22px; }
 .dashboard .donut-label { color: var(--text-light); font-size: 9px; }
 
-/* Barras verticais de setor */
-.dashboard #graficoSetor {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+/* Subtítulos dos cards em caixa baixa (como no modelo) */
+.dashboard .dashboard-card-sub {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
 }
-.dashboard .setor-barras {
+
+/* Legenda Pago × Devolvido no cabeçalho do gráfico */
+.dash-cabecalho-aux {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  gap: 10px;
-  flex: 1;
-  min-height: 158px;
-  padding: 4px 2px 0;
-}
-.dashboard .setor-barra-item {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dash-legenda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dash-legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-light);
+}
+.dash-legenda-cor {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.dash-legenda-cor.pago { background: #3b82f6; }
+.dash-legenda-cor.devolvido { background: #ec4899; }
+
+/* Barras por card */
+.dashboard .card-fornecedores .banco-barra { background: linear-gradient(90deg, #ec4899 0%, #f472b6 100%); }
+.dashboard .card-filial .banco-barra { background: linear-gradient(90deg, #8b5cf6 0%, #a855f7 100%); }
+
+/* Últimas devoluções */
+.ultimas-lista {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+}
+.ultima-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  text-align: left;
   cursor: pointer;
+  transition: border-color .15s, transform .15s;
 }
-.dashboard .setor-barra-valor {
-  font-size: 9.5px;
-  font-weight: 800;
+.ultima-item:hover { border-color: var(--primary); transform: translateX(2px); }
+.ultima-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ultima-nome {
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--text);
-  white-space: nowrap;
-}
-.dashboard .setor-barra-trilha {
-  position: relative;
-  width: 100%;
-  max-width: 44px;
-  flex: 1;
-  min-height: 118px;
-  border-radius: 8px 8px 4px 4px;
-  background: rgba(148, 163, 184, .18);
-  overflow: hidden;
-}
-.dashboard .setor-barra-fill {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  display: block;
-  width: 100%;
-  border-radius: 8px 8px 4px 4px;
-  transition: height .3s ease;
-}
-.dashboard .setor-barra-nome {
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 9.5px;
-  color: var(--text-light);
-  text-align: center;
 }
-.dashboard .setor-barra-item:hover .setor-barra-trilha { background: rgba(253, 101, 0, .16); }
+.ultima-meta {
+  font-size: 10px;
+  color: var(--text-light);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ultima-valor {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ec4899;
+  font-variant-numeric: tabular-nums;
+}
 
-/* Detalhe e estados vazios */
-.dashboard .grafico-vazio,
-.dashboard .detalhe-vazio { color: var(--text-light); }
-.dashboard .detalhe-conteudo h4 { color: var(--text); }
-.dashboard .detalhe-conteudo p { color: var(--text-light); }
-.dashboard .detalhe-conteudo p strong { color: var(--text); }
+/* Estado vazio dentro dos cards */
+.dashboard .grafico-vazio { color: var(--text-light); }
 
 @media (max-width: 1100px) {
   .dashboard .resumo-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard .dashboard-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
-      "evolucao evolucao"
-      "banco status"
-      "responsavel setor"
-      "detalhe detalhe";
+      "grafico grafico"
+      "fornecedores taxa"
+      "banco ultimas"
+      "filial filial";
   }
 }
 
@@ -1479,27 +1508,27 @@ body.modo-detalhe .abas-principais { display: none; }
   .dashboard .dashboard-grid {
     grid-template-columns: 1fr;
     grid-template-areas:
-      "evolucao"
+      "grafico"
+      "fornecedores"
+      "taxa"
       "banco"
-      "status"
-      "responsavel"
-      "setor"
-      "detalhe";
+      "ultimas"
+      "filial";
   }
   .dashboard .resumo-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-mini-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard .resumo-card { min-height: 96px; padding: 12px; }
   .dashboard .resumo-card .valor-num { font-size: 17px; }
   .dashboard .dashboard-header { align-items: flex-start; }
   .dash-controles { width: 100%; }
+  .dash-cabecalho-aux { width: 100%; justify-content: space-between; }
   .dash-periodos { margin-top: 2px; }
 }
 
 @media (max-width: 360px) {
   .dashboard .resumo-container { grid-template-columns: 1fr; }
   .dashboard .resumo-card .valor-num { font-size: 21px; }
-  .dashboard .card-status .donut-wrap { flex-wrap: wrap; }
-  .dashboard .card-status .donut-legenda { flex: 1 1 100%; }
+  .dashboard .card-taxa .donut-wrap { flex-wrap: wrap; }
+  .dash-cabecalho-aux { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
 
 /* ============================================================
