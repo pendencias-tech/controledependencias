@@ -4,9 +4,6 @@
 
 // ---------- Estado global ----------
 const CHAVE_OPCOES = 'pendencias_opcoes_v1';
-// Chave correta + chave antiga com erro de digitação ("remeficios"), usada para migrar os dados já salvos
-const CHAVE_IDEIAS = 'ideias_remedios_v1';
-const CHAVE_IDEIAS_LEGADA = 'ideias_remeficios_v1';
 
 const OPCOES_PADRAO = {
   setores: ['A Pagar', 'A Receber'],
@@ -37,7 +34,6 @@ let duplicatasRemovidasNaCarga = 0;
 
 let pendencias = carregarDados();
 let opcoes = carregarOpcoes();
-let ideias = carregarIdeias();
 let editandoId = null;
 let excluindoId = null;
 
@@ -700,7 +696,6 @@ function renderizar() {
   renderizarTabs();
   renderizarTabela();
   renderizarDashboard();
-  renderizarIdeias();
   if (detalheAtual) renderizarPaginaDetalhe();
 }
 
@@ -1219,7 +1214,6 @@ function processarDetalheUrl() {
   document.body.classList.add('modo-detalhe');
   document.getElementById('viewDashboard')?.classList.remove('view-ativo');
   document.getElementById('viewPendencias')?.classList.remove('view-ativo');
-  document.getElementById('viewIdeias')?.classList.remove('view-ativo');
   document.getElementById('viewDetalhe')?.classList.add('view-ativo');
   renderizarPaginaDetalhe();
   return true;
@@ -2333,126 +2327,15 @@ function importarCSVArquivo(event) {
   reader.readAsText(arquivo, 'UTF-8');
 }
 
-// ---------- Ideias de remédios ----------
-function carregarIdeias() {
-  try {
-    let raw = localStorage.getItem(CHAVE_IDEIAS);
-    let dados = raw ? JSON.parse(raw) : [];
-
-    // Migra as ideias salvas na chave antiga (com erro de digitação)
-    if (!Array.isArray(dados) || !dados.length) {
-      const legado = localStorage.getItem(CHAVE_IDEIAS_LEGADA);
-      const itensLegados = legado ? JSON.parse(legado) : [];
-      if (Array.isArray(itensLegados) && itensLegados.length) {
-        dados = itensLegados;
-        localStorage.setItem(CHAVE_IDEIAS, JSON.stringify(itensLegados));
-        localStorage.removeItem(CHAVE_IDEIAS_LEGADA);
-      }
-    }
-
-    return Array.isArray(dados) ? dados : [];
-  } catch {
-    return [];
-  }
-}
-
-function salvarIdeias(lista) {
-  try {
-    localStorage.setItem(CHAVE_IDEIAS, JSON.stringify(lista));
-    // A lista já está na chave correta: descarta o resguardo antigo
-    localStorage.removeItem(CHAVE_IDEIAS_LEGADA);
-    return true;
-  } catch {
-    alert('Não foi possível salvar as ideias de remédio.');
-    return false;
-  }
-}
-
-function renderizarIdeias() {
-  const corpo = document.getElementById('corpoIdeias');
-  const semDados = document.getElementById('semDadosIdeias');
-  if (!corpo || !semDados) return;
-
-  // Quem tem acesso somente leitura não vê o formulário nem os botões de alteração
-  const somenteLeitura = somenteLeituraAtiva();
-  const form = document.getElementById('formIdeias');
-  if (form) form.hidden = somenteLeitura;
-
-  if (!ideias.length) {
-    corpo.innerHTML = '';
-    semDados.style.display = 'block';
-    return;
-  }
-
-  semDados.style.display = 'none';
-
-  corpo.innerHTML = [...ideias]
-    .sort((a, b) => String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')))
-    .map(item => `
-      <tr data-id="${esc(item.id)}">
-        <td>${esc(item.texto)}</td>
-        <td>${esc(item.autor || '—')}</td>
-        <td><span class="badge badge-status">${esc(item.status || 'Nova')}</span></td>
-        <td>
-          ${somenteLeitura
-            ? '<span class="somente-leitura-txt" title="Acesso somente leitura">👁 leitura</span>'
-            : `<button type="button" class="btn-del" onclick="excluirIdeia('${esc(item.id)}')" title="Excluir ideia" aria-label="Excluir ideia">🗑</button>`}
-        </td>
-      </tr>
-    `)
-    .join('');
-}
-
-function adicionarIdeia(event) {
-  if (event) event.preventDefault();
-  if (somenteLeituraAtiva()) { avisarSomenteLeitura(); return; }
-
-  const texto = String(document.getElementById('ideiaTexto')?.value || '').trim();
-  const autor = String(document.getElementById('ideiaAutor')?.value || '').trim();
-  const status = String(document.getElementById('ideiaStatus')?.value || 'Nova');
-
-  if (!texto) {
-    alert('Descreva a ideia de remédio.');
-    document.getElementById('ideiaTexto')?.focus();
-    return;
-  }
-
-  const item = {
-    id: gerarId(),
-    texto,
-    autor: autor || 'Anônimo',
-    status,
-    criadoEm: new Date().toISOString(),
-  };
-
-  ideias = [...ideias, item];
-  if (!salvarIdeias(ideias)) return;
-
-  document.getElementById('ideiaTexto').value = '';
-  document.getElementById('ideiaAutor').value = '';
-  document.getElementById('ideiaStatus').value = 'Nova';
-  renderizarIdeias();
-}
-
-function excluirIdeia(id) {
-  if (somenteLeituraAtiva()) { avisarSomenteLeitura(); return; }
-  ideias = ideias.filter(item => item.id !== id);
-  if (!salvarIdeias(ideias)) return;
-  renderizarIdeias();
-}
-
 // ---------- Navegação Dashboard / Pendências ----------
 function selecionarAba(id) {
   const viewDashboard = document.getElementById('viewDashboard');
   const viewPendencias = document.getElementById('viewPendencias');
-  const viewIdeias = document.getElementById('viewIdeias');
   const btnDashboard = document.getElementById('btnNavDashboard');
   const btnPendencias = document.getElementById('btnNavPendencias');
-  const btnIdeias = document.getElementById('btnNavIdeias');
 
   const ativoDashboard = id === 'dashboard';
   const ativoPendencias = id === 'pendencias';
-  const ativoIdeias = id === 'ideias';
 
   if (viewDashboard) {
     viewDashboard.classList.toggle('view-ativo', ativoDashboard);
@@ -2460,26 +2343,16 @@ function selecionarAba(id) {
   if (viewPendencias) {
     viewPendencias.classList.toggle('view-ativo', ativoPendencias);
   }
-  if (viewIdeias) {
-    viewIdeias.classList.toggle('view-ativo', ativoIdeias);
-  }
   if (btnDashboard) {
     btnDashboard.classList.toggle('ativo', ativoDashboard);
   }
   if (btnPendencias) {
     btnPendencias.classList.toggle('ativo', ativoPendencias);
   }
-  if (btnIdeias) {
-    btnIdeias.classList.toggle('ativo', ativoIdeias);
-  }
 
   // Redesenha o gráfico com a largura correta quando o Dashboard volta a ficar visível
   if (ativoDashboard) {
     requestAnimationFrame(() => renderizarGraficoEvolucao());
-  }
-
-  if (ativoIdeias) {
-    renderizarIdeias();
   }
 }
 

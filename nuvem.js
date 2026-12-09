@@ -204,7 +204,6 @@
     if (typeof atualizarSelectsModal === 'function') atualizarSelectsModal();
     if (typeof renderizarListaOpcoes === 'function') renderizarListaOpcoes();
     if (typeof renderizar === 'function') renderizar();
-    if (typeof renderizarIdeias === 'function') renderizarIdeias();
   }
 
   function mostrarAviso(texto, tipo) {

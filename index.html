@@ -60,7 +60,6 @@
 <div class="abas-principais">
   <button type="button" class="btn btn-outline btn-nav ativo" id="btnNavDashboard" onclick="selecionarAba('dashboard')">📊 Dashboard</button>
   <button type="button" class="btn btn-outline btn-nav" id="btnNavPendencias" onclick="selecionarAba('pendencias')">📋 Pendências</button>
-  <button type="button" class="btn btn-outline btn-nav" id="btnNavIdeias" onclick="selecionarAba('ideias')">💡 Ideias de Remédios</button>
 </div>
 
 <!-- DASHBOARD -->
@@ -267,47 +266,6 @@
     <p>Nenhuma pendência encontrada para os filtros selecionados.</p>
   </div>
 </div>
-</section>
-
-<!-- ABA: IDEIAS DE REMÉDIOS -->
-<section class="view" id="viewIdeias">
-  <form id="formIdeias" class="ideias-form" onsubmit="adicionarIdeia(event)">
-    <div class="filtro-grupo ideias-campo-texto">
-      <label for="ideiaTexto">Ideia de remédio</label>
-      <input type="text" id="ideiaTexto" placeholder="Ex.: Desenvolver nova formulação..." />
-    </div>
-    <div class="filtro-grupo ideias-campo-autor">
-      <label for="ideiaAutor">Autor</label>
-      <input type="text" id="ideiaAutor" placeholder="Quem propôs" />
-    </div>
-    <div class="filtro-grupo ideias-campo-status">
-      <label for="ideiaStatus">Status</label>
-      <select id="ideiaStatus">
-        <option value="Nova">Nova</option>
-        <option value="Em análise">Em análise</option>
-        <option value="Aprovada">Aprovada</option>
-        <option value="Rejeitada">Rejeitada</option>
-      </select>
-    </div>
-    <button type="submit" class="btn btn-add-ideia">➕ Adicionar ideia</button>
-  </form>
-
-  <div class="table-container">
-    <table id="tabelaIdeias" aria-label="Ideias de remédios">
-      <thead>
-        <tr>
-          <th>Ideia</th>
-          <th>Autor</th>
-          <th>Status</th>
-          <th>Ações</th>
-        </tr>
-      </thead>
-      <tbody id="corpoIdeias"></tbody>
-    </table>
-    <div id="semDadosIdeias" class="sem-dados" style="display:none">
-      <p>Nenhuma ideia de remédio cadastrada.</p>
-    </div>
-  </div>
 </section>
 
 </div>
