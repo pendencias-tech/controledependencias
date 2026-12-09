@@ -829,8 +829,8 @@ function renderizarDashboard() {
 
   document.getElementById('resumoContainer').innerHTML = [
     kpiCard('pago', 'Total pago', '💳', formatarMoedaStr(pago), 'Soma dos pagamentos no período'),
-    kpiCard('devolvido', 'Total devolvido', '🔄', formatarMoedaStr(devolvido), '', `${taxaDevolucao}% do pago`),
-    kpiCard('liquido', 'Valor líquido', '⚖️', formatarMoedaStr(liquido), 'Pago menos devolvido'),
+    kpiCard('devolvido', 'Total de pendências', '🔄', formatarMoedaStr(devolvido), '', `${taxaDevolucao}% do pago`),
+    kpiCard('liquido', 'Valor líquido', '⚖️', formatarMoedaStr(liquido), 'Pago menos pendências'),
     kpiCard('devolucoes', 'Pendências', '📋', String(totalDevolucoes), 'Registros no período'),
   ].join('');
 
@@ -994,7 +994,7 @@ function renderizarGraficoDevolucoes() {
           </circle>
           <circle cx="${pontosDevolvido[indice].x.toFixed(2)}" cy="${pontosDevolvido[indice].y.toFixed(2)}" r="4.5"
             class="ponto-devolvido" onclick="selecionarMesEvolucao('${esc(item.mes)}')" style="cursor:pointer">
-            <title>${esc(labelMesAno(item.mes))} · Devolvido: ${esc(formatarMoedaStr(item.devolvido))}</title>
+            <title>${esc(labelMesAno(item.mes))} · Pendências: ${esc(formatarMoedaStr(item.devolvido))}</title>
           </circle>
           ${(itens.length - 1 - indice) % passoRotulo === 0
             ? `<text x="${pontosPago[indice].x.toFixed(2)}" y="${height - 18}" text-anchor="${ancora}" font-size="${width < 480 ? 10 : 11}">${rotuloMes(item.mes)}</text>`
@@ -1371,11 +1371,11 @@ function renderizarTaxaDevolucao(pago, devolvido) {
 
   const taxa = percentual(devolvido, pago);
   const itens = [
-    { nome: 'Devolvido', valor: devolvido, cor: '#ec4899' },
+    { nome: 'Pendências', valor: devolvido, cor: '#ec4899' },
     { nome: 'Pago', valor: Math.max(pago - devolvido, 0), cor: '#3b82f6' },
   ];
 
-  el.innerHTML = donutHTML(itens, 'DEVOLVIDO', `${taxa}%`, formatarMoedaCurta);
+  el.innerHTML = donutHTML(itens, 'PENDÊNCIAS', `${taxa}%`, formatarMoedaCurta);
 }
 
 // ---------- Devoluções por banco ----------
