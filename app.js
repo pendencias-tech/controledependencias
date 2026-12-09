@@ -831,7 +831,7 @@ function renderizarDashboard() {
     kpiCard('pago', 'Total pago', '💳', formatarMoedaStr(pago), 'Soma dos pagamentos no período'),
     kpiCard('devolvido', 'Total devolvido', '🔄', formatarMoedaStr(devolvido), '', `${taxaDevolucao}% do pago`),
     kpiCard('liquido', 'Valor líquido', '⚖️', formatarMoedaStr(liquido), 'Pago menos devolvido'),
-    kpiCard('devolucoes', 'Devoluções', '📋', String(totalDevolucoes), 'Registros no período'),
+    kpiCard('devolucoes', 'Pendências', '📋', String(totalDevolucoes), 'Registros no período'),
   ].join('');
 
   renderizarGraficoDevolucoes();
@@ -971,7 +971,7 @@ function renderizarGraficoDevolucoes() {
   const passoRotulo = Math.max(1, Math.ceil(46 / Math.max(1, espacoRotulo)));
 
   el.innerHTML = `
-    <svg class="grafico-evolucao-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Pagamentos e devoluções ao longo do tempo">
+    <svg class="grafico-evolucao-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Pagamentos e pendências ao longo do tempo">
       <defs>
         <linearGradient id="gradPago" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.30" />
@@ -1352,7 +1352,7 @@ function renderizarTopFornecedores(lista) {
           <div class="banco-trilha">
             <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
           </div>
-          <div class="banco-rodape">${item.quantidade} devolução(ões)</div>
+          <div class="banco-rodape">${item.quantidade} pendência(s)</div>
         </div>
       `).join('')}
     </div>
@@ -1413,7 +1413,7 @@ function renderizarDevolucoesPorBanco(lista) {
             <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
           </div>
           <div class="banco-rodape">
-            ${item.quantidade} devolução(ões) · ${percentual(item.valor, total)}% do total
+            ${item.quantidade} pendência(s) · ${percentual(item.valor, total)}% do total
           </div>
         </div>
       `).join('')}
@@ -1498,7 +1498,7 @@ function renderizarDevolucoesPorFilial(lista) {
             <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
           </div>
           <div class="banco-rodape">
-            ${item.quantidade} devolução(ões) · ${percentual(item.valor, total)}% do total
+            ${item.quantidade} pendência(s) · ${percentual(item.valor, total)}% do total
           </div>
         </div>
       `).join('')}
