@@ -32,14 +32,14 @@ No Supabase, em **Authentication → Providers → Email**:
 
 ## 2. GitHub Pages
 
-O repositório deve se chamar `sistema-pendencias`.
+O repositório deve se chamar `controledependencias` (é o que alimenta o site publicado).
 
 1. Envie todos os arquivos desta pasta para o repositório (branch `main`).
 2. No repositório: **Settings → Pages**.
 3. Em **Source**, escolha **Deploy from a branch**.
 4. Branch: `main`; pasta: `/ (root)`. Clique em **Save**.
 5. Aguarde alguns minutos. O endereço será:
-   `https://SEU-USUARIO.github.io/sistema-pendencias/`
+   `https://SEU-USUARIO.github.io/controledependencias/`
 
 ## 3. Como o sistema funciona
 
@@ -68,9 +68,9 @@ O repositório deve se chamar `sistema-pendencias`.
     `update public.perfis set papel = 'admin', status = 'liberado' where email = '...';`
 - O acesso é aplicado via RLS no Supabase, junto com os dados por usuário. A chave
   `anon public` não dá acesso sem login.
-- O sistema abre exigindo o login na nuvem e com o controle de acesso ativo
-  (`exigirLogin: true` em `supabase-config.js`). Para abrir sem login, use
-  `exigirLogin: false`.
+- O sistema está configurado para abrir **sem exigir login**
+  (`exigirLogin: false` em `supabase-config.js`). Para obrigar o login na nuvem
+  e ativar o controle de acesso, mude para `exigirLogin: true`.
 
 ## 4. Atualizar o site depois
 

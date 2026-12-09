@@ -82,6 +82,11 @@ create trigger opcoes_atualizado_em
   before update on public.opcoes
   for each row execute function public.marcar_atualizado_em();
 
+drop trigger if exists perfis_atualizado_em on public.perfis;
+create trigger perfis_atualizado_em
+  before update on public.perfis
+  for each row execute function public.marcar_atualizado_em();
+
 -- ============================================================
 --  PERFIS / ACESSOS
 -- ============================================================

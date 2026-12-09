@@ -4,7 +4,9 @@
 
 // ---------- Estado global ----------
 const CHAVE_OPCOES = 'pendencias_opcoes_v1';
-const CHAVE_IDEIAS = 'ideias_remeficios_v1';
+// Chave correta + chave antiga com erro de digitação ("remeficios"), usada para migrar os dados já salvos
+const CHAVE_IDEIAS = 'ideias_remedios_v1';
+const CHAVE_IDEIAS_LEGADA = 'ideias_remeficios_v1';
 
 const OPCOES_PADRAO = {
   setores: ['A Pagar', 'A Receber'],
@@ -131,8 +133,11 @@ function normalizarPendencia(registro) {
   // Nota e AF são mutuamente exclusivas: uma preenchida, a outra recebe "-"
   let numeroNota = String(p.numeroNota ?? '').trim();
   let af = String(p.af ?? '').trim();
-  if (numeroNota && numeroNota !== '-' && !af) af = '-';
-  else if (af && af !== '-' && !numeroNota) numeroNota = '-';
+  const notaReal = numeroNota && numeroNota !== '-';
+  const afReal = af && af !== '-';
+  if (notaReal && !afReal) af = '-';
+  else if (afReal && !notaReal) numeroNota = '-';
+  else if (!notaReal && !afReal) { numeroNota = ''; af = ''; }
 
   return {
     id: idLimpo || gerarId(),
@@ -695,6 +700,7 @@ function renderizar() {
   renderizarTabs();
   renderizarTabela();
   renderizarDashboard();
+  renderizarIdeias();
   if (detalheAtual) renderizarPaginaDetalhe();
 }
 
@@ -951,7 +957,9 @@ function renderizarGraficoEvolucao() {
   const escalaMaxima = passoY * 4;
   const ticks = [0, 1, 2, 3, 4].map(indice => passoY * indice);
 
-  const x = (indice) => padding.left + (indice * chartW) / Math.max(1, itens.length - 1);
+  const x = (indice) => itens.length === 1
+    ? padding.left + chartW / 2
+    : padding.left + (indice * chartW) / (itens.length - 1);
   const y = (valor) => padding.top + (1 - valor / escalaMaxima) * chartH;
   const pontos = itens.map((item, indice) => ({ x: x(indice), y: y(item.valor) }));
   // Evita rótulos sobrepostos em telas estreitas
@@ -959,7 +967,9 @@ function renderizarGraficoEvolucao() {
   const passoRotulo = Math.max(1, Math.ceil(46 / Math.max(1, espacoRotulo)));
   const linha = criarCurvaLinha(pontos);
   const baseArea = padding.top + chartH;
-  const area = `${linha} L ${pontos[pontos.length - 1].x.toFixed(2)} ${baseArea.toFixed(2)} L ${pontos[0].x.toFixed(2)} ${baseArea.toFixed(2)} Z`;
+  const area = itens.length > 1
+    ? `${linha} L ${pontos[pontos.length - 1].x.toFixed(2)} ${baseArea.toFixed(2)} L ${pontos[0].x.toFixed(2)} ${baseArea.toFixed(2)} Z`
+    : '';
 
   const mostrarValores = width >= 680;
   const mostrarAno = width >= 560;
@@ -989,17 +999,17 @@ function renderizarGraficoEvolucao() {
         <line x1="${padding.left}" y1="${y(valor).toFixed(2)}" x2="${(padding.left + chartW).toFixed(2)}" y2="${y(valor).toFixed(2)}" stroke="rgba(148,163,184,.14)" stroke-width="1" />
         <text x="${padding.left - 10}" y="${y(valor).toFixed(2)}" text-anchor="end" dominant-baseline="middle" font-size="10.5">${rotuloEixo(valor)}</text>
       `).join('')}
-      <path d="${area}" fill="url(#gradEvolucao)" />
-      <path d="${linha}" fill="none" stroke="url(#linhaEvolucao)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      ${area ? `<path d="${area}" fill="url(#gradEvolucao)" />` : ''}
+      ${itens.length > 1 ? `<path d="${linha}" fill="none" stroke="url(#linhaEvolucao)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${itens.map((item, indice) => {
-        const ancora = indice === 0 ? 'start' : indice === itens.length - 1 ? 'end' : 'middle';
+        const ancora = itens.length === 1 ? 'middle' : indice === 0 ? 'start' : indice === itens.length - 1 ? 'end' : 'middle';
         const valorY = Math.max(pontos[indice].y - 13, padding.top - 20);
 
         return `
           <circle cx="${pontos[indice].x.toFixed(2)}" cy="${pontos[indice].y.toFixed(2)}" r="5"
             class="ponto-evolucao"
-            onclick="selecionarMesEvolucao('${item.mes}')" data-mes="${item.mes}" style="cursor:pointer">
-            <title>${labelMesAno(item.mes)}: ${formatarMoedaStr(item.valor)}</title>
+            onclick="selecionarMesEvolucao('${esc(item.mes)}')" data-mes="${esc(item.mes)}" style="cursor:pointer">
+            <title>${esc(labelMesAno(item.mes))}: ${esc(formatarMoedaStr(item.valor))}</title>
           </circle>
           ${mostrarValores ? `<text x="${pontos[indice].x.toFixed(2)}" y="${valorY.toFixed(2)}" text-anchor="${ancora}" font-size="10.5" class="valor-ponto">${formatarMoedaCurta(item.valor)}</text>` : ''}
           ${(itens.length - 1 - indice) % passoRotulo === 0
@@ -1209,6 +1219,7 @@ function processarDetalheUrl() {
   document.body.classList.add('modo-detalhe');
   document.getElementById('viewDashboard')?.classList.remove('view-ativo');
   document.getElementById('viewPendencias')?.classList.remove('view-ativo');
+  document.getElementById('viewIdeias')?.classList.remove('view-ativo');
   document.getElementById('viewDetalhe')?.classList.add('view-ativo');
   renderizarPaginaDetalhe();
   return true;
@@ -1702,15 +1713,16 @@ function renderizarTabela() {
 
   corpo.innerHTML = ordenado.map((p, idx) => {
     const somenteLeitura = somenteLeituraAtiva();
+    const idSeg = esc(p.id);
     const btnResolver = !somenteLeitura && p.status !== 'Resolvido'
-      ? `<button class="btn-success-sm" onclick="resolverPendencia('${p.id}')" title="Marcar como resolvido" aria-label="Marcar como resolvido">✓</button>`
+      ? `<button type="button" class="btn-success-sm" onclick="resolverPendencia('${idSeg}')" title="Marcar como resolvido" aria-label="Marcar como resolvido">✓</button>`
       : '';
     const acoes = somenteLeitura
       ? '<span class="somente-leitura-txt" title="Acesso somente leitura">👁 leitura</span>'
       : `
             ${btnResolver}
-            <button class="btn-edit" onclick="editarPendencia('${p.id}')" title="Editar" aria-label="Editar pendência">✏</button>
-            <button class="btn-del" onclick="excluirPendencia('${p.id}')" title="Excluir" aria-label="Excluir pendência">🗑</button>
+            <button type="button" class="btn-edit" onclick="editarPendencia('${idSeg}')" title="Editar" aria-label="Editar pendência">✏</button>
+            <button type="button" class="btn-del" onclick="excluirPendencia('${idSeg}')" title="Excluir" aria-label="Excluir pendência">🗑</button>
           `;
 
     return `
@@ -2066,7 +2078,7 @@ function exportarCSV() {
   const sufixo = f.mes ? `_${labelMesAno(f.mes).replace('/', '-')}` : '_todos';
 
   a.href = url;
-  a.download = `pendencias_MEDGESTAO${sufixo}.csv`;
+  a.download = `pendencias${sufixo}.csv`;
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
@@ -2324,8 +2336,20 @@ function importarCSVArquivo(event) {
 // ---------- Ideias de remédios ----------
 function carregarIdeias() {
   try {
-    const raw = localStorage.getItem(CHAVE_IDEIAS);
-    const dados = raw ? JSON.parse(raw) : [];
+    let raw = localStorage.getItem(CHAVE_IDEIAS);
+    let dados = raw ? JSON.parse(raw) : [];
+
+    // Migra as ideias salvas na chave antiga (com erro de digitação)
+    if (!Array.isArray(dados) || !dados.length) {
+      const legado = localStorage.getItem(CHAVE_IDEIAS_LEGADA);
+      const itensLegados = legado ? JSON.parse(legado) : [];
+      if (Array.isArray(itensLegados) && itensLegados.length) {
+        dados = itensLegados;
+        localStorage.setItem(CHAVE_IDEIAS, JSON.stringify(itensLegados));
+        localStorage.removeItem(CHAVE_IDEIAS_LEGADA);
+      }
+    }
+
     return Array.isArray(dados) ? dados : [];
   } catch {
     return [];
@@ -2335,6 +2359,8 @@ function carregarIdeias() {
 function salvarIdeias(lista) {
   try {
     localStorage.setItem(CHAVE_IDEIAS, JSON.stringify(lista));
+    // A lista já está na chave correta: descarta o resguardo antigo
+    localStorage.removeItem(CHAVE_IDEIAS_LEGADA);
     return true;
   } catch {
     alert('Não foi possível salvar as ideias de remédio.');
@@ -2347,6 +2373,11 @@ function renderizarIdeias() {
   const semDados = document.getElementById('semDadosIdeias');
   if (!corpo || !semDados) return;
 
+  // Quem tem acesso somente leitura não vê o formulário nem os botões de alteração
+  const somenteLeitura = somenteLeituraAtiva();
+  const form = document.getElementById('formIdeias');
+  if (form) form.hidden = somenteLeitura;
+
   if (!ideias.length) {
     corpo.innerHTML = '';
     semDados.style.display = 'block';
@@ -2357,13 +2388,15 @@ function renderizarIdeias() {
 
   corpo.innerHTML = [...ideias]
     .sort((a, b) => String(b.criadoEm || '').localeCompare(String(a.criadoEm || '')))
-    .map((item, idx) => `
+    .map(item => `
       <tr data-id="${esc(item.id)}">
         <td>${esc(item.texto)}</td>
         <td>${esc(item.autor || '—')}</td>
         <td><span class="badge badge-status">${esc(item.status || 'Nova')}</span></td>
         <td>
-          <button class="btn-del" onclick="excluirIdeia('${item.id}')" title="Excluir ideia" aria-label="Excluir ideia">🗑</button>
+          ${somenteLeitura
+            ? '<span class="somente-leitura-txt" title="Acesso somente leitura">👁 leitura</span>'
+            : `<button type="button" class="btn-del" onclick="excluirIdeia('${esc(item.id)}')" title="Excluir ideia" aria-label="Excluir ideia">🗑</button>`}
         </td>
       </tr>
     `)
@@ -2372,6 +2405,7 @@ function renderizarIdeias() {
 
 function adicionarIdeia(event) {
   if (event) event.preventDefault();
+  if (somenteLeituraAtiva()) { avisarSomenteLeitura(); return; }
 
   const texto = String(document.getElementById('ideiaTexto')?.value || '').trim();
   const autor = String(document.getElementById('ideiaAutor')?.value || '').trim();
@@ -2401,6 +2435,7 @@ function adicionarIdeia(event) {
 }
 
 function excluirIdeia(id) {
+  if (somenteLeituraAtiva()) { avisarSomenteLeitura(); return; }
   ideias = ideias.filter(item => item.id !== id);
   if (!salvarIdeias(ideias)) return;
   renderizarIdeias();

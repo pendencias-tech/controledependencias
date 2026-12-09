@@ -204,6 +204,7 @@
     if (typeof atualizarSelectsModal === 'function') atualizarSelectsModal();
     if (typeof renderizarListaOpcoes === 'function') renderizarListaOpcoes();
     if (typeof renderizar === 'function') renderizar();
+    if (typeof renderizarIdeias === 'function') renderizarIdeias();
   }
 
   function mostrarAviso(texto, tipo) {
@@ -289,11 +290,14 @@
       sincronizar.textContent = rotulos[statusEnvio] || rotulos.inativo;
     }
 
+    const precisaLogin = exigirLogin && Boolean(configurada);
+    const podeEditar = !usuario ? !precisaLogin : (liberado && !soLeitura);
+
     if (enviar) enviar.hidden = !usuario || !admin;
     if (acessos) acessos.hidden = !admin;
-    if (nova) nova.hidden = !liberado || soLeitura;
-    if (importar) importar.hidden = !liberado || soLeitura;
-    if (opcoesMenu) opcoesMenu.hidden = !liberado || soLeitura;
+    if (nova) nova.hidden = !podeEditar;
+    if (importar) importar.hidden = !podeEditar;
+    if (opcoesMenu) opcoesMenu.hidden = !podeEditar;
     if (sair) sair.hidden = !usuario;
 
     if (info) {
@@ -423,6 +427,7 @@
         if (error) throw error;
 
         if (data && data.session) {
+          usuario = data.session.user || null;
           fecharLogin();
           mostrarAviso('Conta criada e conectada à nuvem.', 'ok');
         } else {
@@ -439,8 +444,9 @@
           }
         }
       } else {
-        const { error } = await c.auth.signInWithPassword({ email, password: senha });
+        const { data, error } = await c.auth.signInWithPassword({ email, password: senha });
         if (error) throw error;
+        if (data && data.user) usuario = data.user;
         fecharLogin();
       }
     } catch (erro) {
@@ -477,13 +483,16 @@
     statusEnvio = 'inativo';
     limparPerfilCache();
 
-    // Usuário comum não deixa os dados compartilhados salvos no navegador
+    // Usuário comum não deixa os dados compartilhados (da nuvem) salvos no navegador
     if (eraUsuario && !eraAdmin) {
       try {
         localStorage.removeItem('pendencias_v1');
         localStorage.removeItem('pendencias_backup_local');
+        localStorage.removeItem('pendencias_opcoes_v1');
+        localStorage.removeItem('pendencias_envio_pendente_v1');
       } catch { /* ignora */ }
       pendencias = [];
+      opcoes = carregarOpcoes(); // volta às opções padrão
       atualizarTelas();
     }
 
@@ -701,7 +710,6 @@
     }
 
     if (usuarioSincronizado === usuario.id) {
-      atualizarTelas();
       definirStatus('ok');
       return;
     }
@@ -722,6 +730,7 @@
         const opc = await baixarOpcoesRemotas();
         if (!opc) await enviarOpcoesAgora();
         usuarioSincronizado = usuario.id;
+        atualizarTelas();
         mostrarAviso('Alterações pendentes deste navegador foram enviadas para a nuvem.', 'ok');
         definirStatus('ok');
         return;
@@ -734,6 +743,7 @@
         const opc = await baixarOpcoesRemotas();
         if (!opc) await enviarOpcoesAgora();
         usuarioSincronizado = usuario.id;
+        atualizarTelas();
         mostrarAviso(`${locais.length} pendência(s) deste navegador enviada(s) para a nuvem.`, 'ok');
       } else if (remotas.length) {
         // A nuvem é a fonte da verdade (dados do administrador para usuários liberados)
@@ -758,7 +768,10 @@
           'ok'
         );
       } else {
-        // Nuvem e navegador vazios
+        // Nuvem vazia: usuário comum não mantém dados locais antigos
+        if (!admin && locais.length) {
+          aplicarPendenciasRemotas([]);
+        }
         const opc = await baixarOpcoesRemotas();
         if (opc) {
           aplicarOpcoesRemotas(opc);
@@ -766,6 +779,7 @@
           await enviarOpcoesAgora();
         }
         usuarioSincronizado = usuario.id;
+        atualizarTelas();
       }
 
       definirStatus('ok');
@@ -803,7 +817,7 @@
       const opc = await baixarOpcoesRemotas();
       if (opc) {
         aplicarOpcoesRemotas(opc);
-      } else {
+      } else if (ehAdmin()) {
         await enviarOpcoesAgora();
       }
 
@@ -873,7 +887,7 @@
 
   async function definirAcesso(userId, status) {
     if (!ehAdmin()) return;
-    if (status === 'liberado' && userId === usuario.id) return;
+    if (!userId || userId === usuario.id) return;
 
     const c = criarCliente();
     const { error } = await c.from('perfis').update({ status }).eq('user_id', userId);
@@ -884,19 +898,31 @@
     }
 
     try {
-      const salvo = await carregarPerfil();
-      if (salvo) {
-        mostrarAviso(
-          status === 'liberado'
-            ? `${salvo.email || 'Usuário'} foi liberado. Agora possui acesso ao sistema.`
-            : `${salvo.email || 'Usuário'} teve o acesso bloqueado.`,
-          'ok'
-        );
-      }
+      // Busca o e-mail do usuário que acabou de ser alterado (não o do administrador)
+      const { data: alvo } = await c
+        .from('perfis')
+        .select('email')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      const nome = (alvo && alvo.email) || 'Usuário';
+      mostrarAviso(
+        status === 'liberado'
+          ? `${nome} foi liberado. Agora possui acesso ao sistema.`
+          : `${nome} teve o acesso bloqueado.`,
+        'ok'
+      );
     } catch (erro) {
-      console.warn('[nuvem] não foi possível recarregar perfil', erro);
+      console.warn('[nuvem] não foi possível identificar o usuário alterado', erro);
+      mostrarAviso(
+        status === 'liberado'
+          ? 'Acesso liberado com sucesso.'
+          : 'Acesso bloqueado com sucesso.',
+        'ok'
+      );
     }
 
+    await carregarListaAcessos();
     atualizarTelas();
     atualizarInterface();
   }
@@ -953,11 +979,11 @@
             ? '<span class="acesso-selo">👑 Admin</span>'
             : `
               <button type="button" class="btn-acesso btn-liberar"
-                onclick="Nuvem.definirAcesso('${item.user_id}', 'liberado')">
+                onclick="Nuvem.definirAcesso('${escNuvem(item.user_id)}', 'liberado')">
                 Liberar
               </button>
               <button type="button" class="btn-acesso btn-bloquear"
-                onclick="Nuvem.definirAcesso('${item.user_id}', 'bloqueado')">
+                onclick="Nuvem.definirAcesso('${escNuvem(item.user_id)}', 'bloqueado')">
                 Bloquear
               </button>
             `}
@@ -984,8 +1010,8 @@
 
     const precisaLogin = exigirLogin && Boolean(configurada) && !usuario;
     const usuarioLogado = Boolean(usuario);
-    const perfilValido = Boolean(perfil && perfilUsuarioId === usuario?.id);
-    const verificando = usuarioLogado && !perfilValido;
+    const verificacaoConcluida = Boolean(usuario && perfilUsuarioId === usuario.id && !perfilCarregando);
+    const verificando = usuarioLogado && !verificacaoConcluida;
     const liberado = acessoLiberado();
     const bloqueadoPorAcesso = Boolean(usuarioLogado) && !verificando && !liberado;
 
@@ -1044,8 +1070,12 @@
 
       if (evento === 'SIGNED_OUT') {
         usuarioSincronizado = null;
+        perfil = null;
+        perfilUsuarioId = null;
+        perfilCarregando = false;
         idsNaNuvem = new Set();
         statusEnvio = 'inativo';
+        limparPerfilCache();
       }
 
       atualizarInterface();

@@ -82,15 +82,28 @@
   color: #1e293b;
 }
 
-:root[data-theme="dark"] .meses-tab {
+:root[data-theme="dark"] .mes-tab {
   background: #1e293b;
   border-color: var(--border);
   color: var(--text-light);
 }
-:root[data-theme="dark"] .meses-tab.ativo {
+:root[data-theme="dark"] .mes-tab.ativo {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
+}
+:root[data-theme="dark"] .btn-outline {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .btn-outline:hover {
+  background: #334155;
+  color: var(--text);
+}
+:root[data-theme="dark"] .btn-nav:not(.ativo):hover {
+  border-color: var(--primary);
+  color: var(--text);
 }
 
 :root[data-theme="dark"] .badge-pendente { background: rgba(217,119,6,.18); color: #fbbf24; }
@@ -262,6 +275,8 @@ body {
   transition: opacity .22s, transform .22s;
 }
 .aviso-nuvem.visivel { opacity: 1; transform: translate(-50%, 0); }
+/* Aviso local do app: acima do aviso da nuvem para os dois não se sobreporem */
+.aviso-app { bottom: 84px; }
 .aviso-erro { background: #b91c1c; }
 .aviso-ok { background: #166534; }
 .aviso-alerta { background: #c2410c; }
@@ -349,6 +364,24 @@ body {
 .btn-nav { padding: 9px 16px; }
 .btn-nav.ativo { background: var(--primary); color: #fff; border-color: var(--primary); }
 .btn-nav:not(.ativo):hover { border-color: var(--primary); color: #1e293b; }
+
+/* ===== IDEIAS DE REMÉDIOS ===== */
+.ideias-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px 32px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  margin-top: 16px;
+}
+.ideias-form[hidden] { display: none; }
+.ideias-campo-texto { flex: 1 1 280px; max-width: 420px; }
+.ideias-campo-autor { flex: 1 1 180px; max-width: 240px; }
+.ideias-campo-status { flex: 0 1 180px; max-width: 180px; }
+.btn-add-ideia { background: var(--primary); color: #fff; }
+.btn-add-ideia:hover { background: var(--primary-hover); }
 
 /* ===== DASHBOARD ===== */
 .dashboard {
@@ -1048,6 +1081,7 @@ body.modo-detalhe .abas-principais { display: none; }
 @media (max-width: 768px) {
   .header { padding: 16px 16px; }
   .filtros-container { padding: 16px; }
+  .ideias-form { padding: 16px; }
   .abas-principais { padding: 12px 16px 0; }
   .dashboard { padding: 16px 16px 0; }
   .detalhe-pagina { padding: 16px 16px 28px; }

@@ -235,7 +235,7 @@
     <label>Buscar</label>
     <input type="text" id="filtroBusca" placeholder="Fornecedor, nota..." oninput="renderizar()" />
   </div>
-  <button class="btn btn-outline" onclick="limparFiltros()">✕ Limpar</button>
+  <button type="button" class="btn btn-outline" onclick="limparFiltros()">✕ Limpar</button>
 </div>
 
 <!-- TABS DE MESES -->
@@ -271,25 +271,25 @@
 
 <!-- ABA: IDEIAS DE REMÉDIOS -->
 <section class="view" id="viewIdeias">
-  <form id="formIdeias" onsubmit="adicionarIdeia(event)" style="display:flex; gap:8px; flex-wrap:wrap; width:100%; margin-bottom:14px;">
-    <div class="filtro-grupo" style="max-width: 420px;">
-      <label htmlFor="ideiaTexto">Ideia de remédio</label>
+  <form id="formIdeias" class="ideias-form" onsubmit="adicionarIdeia(event)">
+    <div class="filtro-grupo ideias-campo-texto">
+      <label for="ideiaTexto">Ideia de remédio</label>
       <input type="text" id="ideiaTexto" placeholder="Ex.: Desenvolver nova formulação..." />
     </div>
-    <div class="filtro-grupo" style="max-width: 220px;">
-      <label htmlFor="ideiaAutor">Autor</label>
+    <div class="filtro-grupo ideias-campo-autor">
+      <label for="ideiaAutor">Autor</label>
       <input type="text" id="ideiaAutor" placeholder="Quem propôs" />
     </div>
-    <div class="filtro-grupo" style="max-width: 180px;">
-      <label htmlFor="ideiaStatus">Status</label>
-      <select id="ideiaStatus" onchange="renderizarIdeias()">
+    <div class="filtro-grupo ideias-campo-status">
+      <label for="ideiaStatus">Status</label>
+      <select id="ideiaStatus">
         <option value="Nova">Nova</option>
         <option value="Em análise">Em análise</option>
         <option value="Aprovada">Aprovada</option>
         <option value="Rejeitada">Rejeitada</option>
       </select>
     </div>
-    <button type="submit" class="btn btn-primary">➕ Adicionar ideia</button>
+    <button type="submit" class="btn btn-add-ideia">➕ Adicionar ideia</button>
   </form>
 
   <div class="table-container">
@@ -328,7 +328,7 @@
   <div class="modal">
     <div class="modal-header">
       <h2 id="modalTitulo">Nova Pendência</h2>
-      <button class="modal-close" onclick="fecharModal()">✕</button>
+      <button type="button" class="modal-close" onclick="fecharModal()">✕</button>
     </div>
     <form id="formPendencia" onsubmit="salvarPendencia(event)" autocomplete="off">
       <div class="form-grid">
@@ -422,15 +422,15 @@
   <div class="modal modal-pequeno">
     <div class="modal-header">
       <h2>Confirmar Exclusão</h2>
-      <button class="modal-close" onclick="fecharModalExclusao()">✕</button>
+      <button type="button" class="modal-close" onclick="fecharModalExclusao()">✕</button>
     </div>
     <div style="padding: 24px; text-align:center;">
-      <p id="textoExclusao" style="font-size:16px; color:#555;">Deseja realmente excluir esta pendência?</p>
+      <p id="textoExclusao" style="font-size:16px; color:var(--text);">Deseja realmente excluir esta pendência?</p>
       <p style="color:#e74c3c; font-weight:600; margin-top:8px;">Esta ação não pode ser desfeita.</p>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="fecharModalExclusao()">Cancelar</button>
-      <button class="btn btn-danger" onclick="confirmarExclusao()">Excluir</button>
+      <button type="button" class="btn btn-outline" onclick="fecharModalExclusao()">Cancelar</button>
+      <button type="button" class="btn btn-danger" onclick="confirmarExclusao()">Excluir</button>
     </div>
   </div>
 </div>
@@ -440,7 +440,7 @@
   <div class="modal modal-opcoes">
     <div class="modal-header">
       <h2>⚙ Opções Personalizáveis</h2>
-      <button class="modal-close" onclick="fecharModalOpcoes()">✕</button>
+      <button type="button" class="modal-close" onclick="fecharModalOpcoes()">✕</button>
     </div>
 
     <div class="opcoes-corpo">
