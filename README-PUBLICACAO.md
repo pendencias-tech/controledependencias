@@ -43,7 +43,9 @@ O repositório deve se chamar `controledependencias` (é o que alimenta o site p
 
 ## 3. Como o sistema funciona
 
-- Os dados são salvos **imediatamente no navegador** (funciona até sem internet).
+- Os dados são salvos **imediatamente no navegador** (funciona até sem internet)
+  e, com o login obrigatório, são **espelhados automaticamente na nuvem** a cada
+  alteração — nada fica preso a um computador.
 - Ao **entrar na nuvem** (menu **☰ Ações → ☁ Entrar na nuvem**), o sistema:
   - na primeira vez, envia os dados deste navegador para a nuvem;
   - nos próximos acessos (mesmo em outro computador), baixa os dados da nuvem.
@@ -68,9 +70,13 @@ O repositório deve se chamar `controledependencias` (é o que alimenta o site p
     `update public.perfis set papel = 'admin', status = 'liberado' where email = '...';`
 - O acesso é aplicado via RLS no Supabase, junto com os dados por usuário. A chave
   `anon public` não dá acesso sem login.
-- O sistema está configurado para abrir **sem exigir login**
-  (`exigirLogin: false` em `supabase-config.js`). Para obrigar o login na nuvem
-  e ativar o controle de acesso, mude para `exigirLogin: true`.
+- O sistema está configurado para **exigir login na nuvem**
+  (`exigirLogin: true` em `supabase-config.js`): assim, **tudo que for
+  cadastrado é salvo automaticamente na nuvem** (e não fica preso a um
+  navegador). As alterações feitas sem internet são reenviadas sozinhas quando
+  a conexão volta. Para abrir sem login para qualquer pessoa, mude para
+  `exigirLogin: false` — nesse modo, quem não estiver logado guarda os dados
+  apenas no próprio navegador.
 
 ## 4. Atualizar o site depois
 

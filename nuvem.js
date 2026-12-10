@@ -58,6 +58,22 @@
     try { return localStorage.getItem(CHAVE_ENVIO_PENDENTE) === '1'; } catch { return false; }
   }
 
+  // Marca que as opções (setores/bancos/status) alteradas neste navegador
+  // ainda não foram confirmadas na nuvem
+  const CHAVE_OPCOES_PENDENTE = 'pendencias_opcoes_pendente_v1';
+
+  function marcarOpcoesPendente() {
+    try { localStorage.setItem(CHAVE_OPCOES_PENDENTE, '1'); } catch { /* sem espaço */ }
+  }
+
+  function limparOpcoesPendente() {
+    try { localStorage.removeItem(CHAVE_OPCOES_PENDENTE); } catch { /* ignora */ }
+  }
+
+  function temOpcoesPendente() {
+    try { return localStorage.getItem(CHAVE_OPCOES_PENDENTE) === '1'; } catch { return false; }
+  }
+
   let statusEnvio = 'inativo'; // inativo | enviando | ok | erro
   let temporizadorAviso = null;
 
@@ -489,6 +505,7 @@
         localStorage.removeItem('pendencias_backup_local');
         localStorage.removeItem('pendencias_opcoes_v1');
         localStorage.removeItem('pendencias_envio_pendente_v1');
+        localStorage.removeItem('pendencias_opcoes_pendente_v1');
       } catch { /* ignora */ }
       pendencias = [];
       opcoes = carregarOpcoes(); // volta às opções padrão
@@ -545,6 +562,7 @@
       atualizado_em: new Date().toISOString(),
     }, { onConflict: 'user_id' });
     if (error) throw error;
+    limparOpcoesPendente();
   }
 
   async function enviarAgora(lista) {
@@ -601,6 +619,7 @@
   // Chamado pelo app.js sempre que as opções mudam
   function enviarOpcoes(listaOpcoes) {
     if (!usuario || !ehAdmin()) return;
+    marcarOpcoesPendente();
     opcoesPendentes = listaOpcoes
       ? {
           setores: [...(listaOpcoes.setores || [])],
@@ -727,7 +746,7 @@
         idsNaNuvem = new Set(remotas.map(linha => linha.id));
         await enviarAgora(locais);
         const opc = await baixarOpcoesRemotas();
-        if (!opc) await enviarOpcoesAgora();
+        if (!opc || temOpcoesPendente()) await enviarOpcoesAgora();
         usuarioSincronizado = usuario.id;
         atualizarTelas();
         mostrarAviso('Alterações pendentes deste navegador foram enviadas para a nuvem.', 'ok');
@@ -753,7 +772,10 @@
         }
         const removidos = aplicarPendenciasRemotas(remotas);
         const opc = await baixarOpcoesRemotas();
-        if (opc) {
+        if (opc && admin && temOpcoesPendente()) {
+          // Opções alteradas offline neste navegador têm prioridade sobre a nuvem
+          await enviarOpcoesAgora();
+        } else if (opc) {
           aplicarOpcoesRemotas(opc);
         } else if (admin) {
           await enviarOpcoesAgora();
@@ -772,7 +794,10 @@
           aplicarPendenciasRemotas([]);
         }
         const opc = await baixarOpcoesRemotas();
-        if (opc) {
+        if (opc && admin && temOpcoesPendente()) {
+          // Opções alteradas offline neste navegador têm prioridade sobre a nuvem
+          await enviarOpcoesAgora();
+        } else if (opc) {
           aplicarOpcoesRemotas(opc);
         } else if (admin) {
           await enviarOpcoesAgora();
@@ -807,14 +832,26 @@
 
     try {
       definirStatus('enviando');
-      const remotas = await baixarPendenciasRemotas();
+      let remotas = await baixarPendenciasRemotas();
+
+      // Alterações feitas offline neste navegador vão PRIMEIRO para a nuvem:
+      // assim nada que foi incluído se perde antes de baixar os dados.
+      if (ehAdmin() && temEnvioPendente()) {
+        idsNaNuvem = new Set(remotas.map(linha => linha.id));
+        await enviarAgora(Array.isArray(pendencias) ? pendencias : []);
+        remotas = await baixarPendenciasRemotas();
+      }
+
       try {
         localStorage.setItem('pendencias_backup_local', JSON.stringify(pendencias));
       } catch { /* sem espaço: segue */ }
       const removidos = aplicarPendenciasRemotas(remotas);
 
       const opc = await baixarOpcoesRemotas();
-      if (opc) {
+      if (opc && ehAdmin() && temOpcoesPendente()) {
+        // Opções alteradas offline neste navegador têm prioridade sobre a nuvem
+        await enviarOpcoesAgora();
+      } else if (opc) {
         aplicarOpcoesRemotas(opc);
       } else if (ehAdmin()) {
         await enviarOpcoesAgora();
@@ -1102,6 +1139,17 @@
     const modal = document.getElementById('modalNuvem');
     if (modal && modal.classList.contains('aberto')) fecharLogin();
     fecharAcessos();
+  });
+
+  // Quando a internet volta, reenvia automaticamente para a nuvem tudo que
+  // ficou pendente (alterações feitas sem conexão)
+  window.addEventListener('online', () => {
+    if (!usuario || !ehAdmin()) return;
+    if (temEnvioPendente()) {
+      mostrarAviso('Conexão restabelecida: enviando alterações para a nuvem...', 'ok');
+      enviarPendencias(Array.isArray(pendencias) ? pendencias : []);
+    }
+    if (temOpcoesPendente()) enviarOpcoes(opcoes);
   });
 
   window.Nuvem = {
