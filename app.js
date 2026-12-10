@@ -974,8 +974,8 @@ function renderizarGraficoDevolucoes() {
     <svg class="grafico-evolucao-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Pagamentos e pendências ao longo do tempo">
       <defs>
         <linearGradient id="gradPago" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.30" />
-          <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02" />
+          <stop offset="0%" stop-color="#ea580c" stop-opacity="0.30" />
+          <stop offset="100%" stop-color="#ea580c" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       ${ticks.map(valor => `
@@ -983,8 +983,8 @@ function renderizarGraficoDevolucoes() {
         <text x="${padding.left - 10}" y="${y(valor).toFixed(2)}" text-anchor="end" dominant-baseline="middle" font-size="10.5">${rotuloEixo(valor)}</text>
       `).join('')}
       ${areaPago ? `<path d="${areaPago}" fill="url(#gradPago)" />` : ''}
-      ${itens.length > 1 ? `<path d="${linhaDevolvido}" fill="none" stroke="#ec4899" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
-      ${itens.length > 1 ? `<path d="${linhaPago}" fill="none" stroke="#3b82f6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+      ${itens.length > 1 ? `<path d="${linhaDevolvido}" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+      ${itens.length > 1 ? `<path d="${linhaPago}" fill="none" stroke="#ea580c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${itens.map((item, indice) => {
         const ancora = itens.length === 1 ? 'middle' : indice === 0 ? 'start' : indice === itens.length - 1 ? 'end' : 'middle';
         return `
@@ -1371,8 +1371,8 @@ function renderizarTaxaDevolucao(pago, devolvido) {
 
   const taxa = percentual(devolvido, pago);
   const itens = [
-    { nome: 'Pendências', valor: devolvido, cor: '#ec4899' },
-    { nome: 'Pago', valor: Math.max(pago - devolvido, 0), cor: '#3b82f6' },
+    { nome: 'Pendências', valor: devolvido, cor: '#f59e0b' },
+    { nome: 'Pago', valor: Math.max(pago - devolvido, 0), cor: '#ea580c' },
   ];
 
   el.innerHTML = donutHTML(itens, 'PENDÊNCIAS', `${taxa}%`, formatarMoedaCurta);
