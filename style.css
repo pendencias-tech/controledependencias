@@ -1210,16 +1210,16 @@ body.modo-detalhe .abas-principais { display: none; }
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
-  background: rgba(168, 85, 247, .16);
-  color: #a855f7;
+  background: rgba(249, 115, 22, .16);
+  color: #f97316;
 }
-:root[data-theme="dark"] .kpi-badge { background: rgba(168, 85, 247, .22); color: #c084fc; }
+:root[data-theme="dark"] .kpi-badge { background: rgba(249, 115, 22, .22); color: #fb923c; }
 
-/* Cartão destacado (roxo, como no modelo) */
+/* Cartão destacado (laranja) */
 .dashboard .resumo-card.kpi.pago {
   border-color: transparent;
-  background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 55%, #7c3aed 100%);
-  box-shadow: 0 14px 30px rgba(139, 92, 246, .32);
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 55%, #ea580c 100%);
+  box-shadow: 0 14px 30px rgba(249, 115, 22, .32);
   overflow: hidden;
 }
 .dashboard .resumo-card.kpi.pago::after {
@@ -1436,7 +1436,7 @@ body.modo-detalhe .abas-principais { display: none; }
 
 /* Barras por card */
 .dashboard .card-fornecedores .banco-barra { background: linear-gradient(90deg, #ec4899 0%, #f472b6 100%); }
-.dashboard .card-filial .banco-barra { background: linear-gradient(90deg, #8b5cf6 0%, #a855f7 100%); }
+.dashboard .card-filial .banco-barra { background: linear-gradient(90deg, #f97316 0%, #fb923c 100%); }
 
 /* Últimas devoluções */
 .ultimas-lista {
