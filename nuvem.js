@@ -271,6 +271,7 @@
     if (minusculo.includes('rate limit') || minusculo.includes('too many requests')) return 'Muitas tentativas. Aguarde alguns minutos.';
     if (minusculo.includes('relation') && minusculo.includes('does not exist')) return 'As tabelas ainda não foram criadas no Supabase. Rode o arquivo supabase-schema.sql no SQL Editor.';
     if (minusculo.includes('row-level security')) return 'Sem permissão no banco. Confira as regras (RLS) criadas pelo supabase-schema.sql.';
+    if (minusculo.includes('violates check constraint')) return 'O banco de dados ainda está com a regra antiga. Rode o arquivo supabase-schema.sql (versão atualizada) no SQL Editor do Supabase e tente novamente.';
 
     return texto || 'Não foi possível concluir a operação. Tente novamente.';
   }
