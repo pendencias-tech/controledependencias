@@ -1375,14 +1375,15 @@ body.modo-detalhe .abas-principais { display: none; }
 .dashboard .dashboard-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-areas:
-    "grafico grafico fornecedores"
-    "grafico grafico taxa"
+    "grafico status fornecedores"
+    "grafico status taxa"
     "banco ultimas filial";
   gap: 12px;
   margin-top: 12px;
   align-items: stretch;
 }
 .dashboard .card-evolucao { grid-area: grafico; grid-column: auto; }
+.dashboard .card-status { grid-area: status; }
 .dashboard .card-fornecedores { grid-area: fornecedores; }
 .dashboard .card-taxa { grid-area: taxa; }
 .dashboard .card-banco { grid-area: banco; }
@@ -1621,6 +1622,7 @@ body.modo-detalhe .abas-principais { display: none; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "grafico grafico"
+      "status status"
       "fornecedores taxa"
       "banco ultimas"
       "filial filial";
@@ -1633,6 +1635,7 @@ body.modo-detalhe .abas-principais { display: none; }
     grid-template-columns: 1fr;
     grid-template-areas:
       "grafico"
+      "status"
       "fornecedores"
       "taxa"
       "banco"

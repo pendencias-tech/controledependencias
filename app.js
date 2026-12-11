@@ -829,6 +829,7 @@ function renderizarDashboard() {
   ].join('');
 
   renderizarGraficoDevolucoes();
+  renderizarStatusMes();
   renderizarTopFornecedores(lista);
   renderizarTaxaDevolucao(pago, devolvido);
   renderizarDevolucoesPorBanco(lista);
@@ -1353,9 +1354,46 @@ function renderizarTopFornecedores(lista) {
   `;
 }
 
+// ---------- Pendências do mês: pendentes x resolvidas (pizza) ----------
+function renderizarStatusMes() {
+  const el = document.getElementById('graficoStatus');
+  if (!el) return;
+
+  // Mês vigente: o mês escolhido no topo do dashboard; em "Geral",
+  // o mês mais recente que tem pendências
+  const mesDashboard = String(document.getElementById('filtroDashboardMes')?.value || '');
+  let mes = mesDashboard;
+  if (!mes) {
+    const meses = Array.from(new Set(
+      pendencias.map(p => mesAno(p.dataPagamento)).filter(Boolean)
+    )).sort().reverse();
+    mes = meses[0] || dataHojeISO().slice(0, 7);
+  }
+
+  const doMes = pendencias.filter(p => mesAno(p.dataPagamento) === mes);
+  const resolvidas = doMes.filter(p => p.status === 'Resolvido').length;
+  const pendentes = doMes.length - resolvidas;
+
+  const sub = document.getElementById('statusMesSub');
+  if (sub) {
+    sub.textContent = doMes.length
+      ? `${labelMesAno(mes)} · ${doMes.length} pendência(s)`
+      : `Sem pendências em ${labelMesAno(mes)}`;
+  }
+
+  el.innerHTML = donutHTML(
+    [
+      { nome: 'Pendentes', valor: pendentes, cor: '#f59e0b' },
+      { nome: 'Resolvidas', valor: resolvidas, cor: '#22c55e' },
+    ],
+    'PENDÊNCIAS',
+    String(doMes.length),
+    v => String(v)
+  );
+}
+
 // ---------- Taxa de devolução (rosca) ----------
-function renderizarTaxaDevolucao(pago, devolvido) {
-  const el = document.getElementById('graficoTaxa');
+function renderizarTaxaDevolucao(pago, devolvido) {  const el = document.getElementById('graficoTaxa');
   if (!el) return;
 
   if (!pago) {
