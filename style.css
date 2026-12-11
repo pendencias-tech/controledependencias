@@ -1524,6 +1524,28 @@ body.modo-detalhe .abas-principais { display: none; }
 .dashboard .donut-valor { color: var(--text); font-size: 22px; }
 .dashboard .donut-label { color: var(--text-light); font-size: 9px; }
 
+/* Card "Pendências do mês" (pizza): rosca grande ocupando o espaço do card */
+.dashboard .card-status .donut-wrap {
+  flex: 1;
+  min-height: 240px;
+  flex-wrap: nowrap;
+}
+.dashboard .card-status .donut {
+  width: min(320px, 94%);
+  max-width: 320px;
+}
+.dashboard .card-status .donut-centro { inset: 18%; }
+.dashboard .card-status .donut-valor { font-size: clamp(26px, 2.4vw, 40px); }
+.dashboard .card-status .donut-label { font-size: 11px; }
+.dashboard .card-status .donut-legenda {
+  flex: 1 1 auto;
+  gap: 18px;
+  font-size: 15px;
+}
+.dashboard .card-status .legenda-item { font-size: 15px; }
+.dashboard .card-status .legenda-valor { font-size: 16px; }
+.dashboard .card-status .legenda-pct { font-size: 13px; }
+
 /* Subtítulos dos cards em caixa baixa (como no modelo) */
 .dashboard .dashboard-card-sub {
   text-transform: none;
@@ -1645,6 +1667,8 @@ body.modo-detalhe .abas-principais { display: none; }
   .dashboard .resumo-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard .resumo-card { min-height: 96px; padding: 12px; }
   .dashboard .resumo-card .valor-num { font-size: 17px; }
+  .dashboard .card-status .donut-wrap { flex-wrap: wrap; min-height: 0; }
+  .dashboard .card-status .donut { max-width: 240px; }
   .dashboard .dashboard-header { align-items: flex-start; }
   .dash-controles { width: 100%; }
   .dash-cabecalho-aux { width: 100%; justify-content: space-between; }
