@@ -74,8 +74,9 @@ function somenteLeituraAtiva() {
 
 function avisarSomenteLeitura() {
   alert(
-    'Seu acesso é somente leitura.\n\n' +
-    'Apenas o administrador pode cadastrar, editar, excluir ou importar pendências.'
+    'Seu acesso é somente de visualização.\n\n' +
+    'Peça ao administrador o nível "cadastrar e editar" no menu ' +
+    '☰ Ações → 👥 Gerenciar acessos para incluir, editar ou excluir pendências.'
   );
 }
 

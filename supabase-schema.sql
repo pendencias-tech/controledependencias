@@ -9,8 +9,10 @@
 --
 --  Pode rodar mais de uma vez: nada é apagado (usa IF NOT EXISTS).
 --
---  Segurança: cada usuário só enxerga e altera os próprios dados.
---  A chave "anon public" no site NÃO dá acesso aos dados sem login.
+--  Segurança: os dados são compartilhados a partir da conta principal
+--  (administrador) e cada nível de acesso (admin, editor, visualizador)
+--  é respeitado pelas regras (RLS). A chave "anon public" no site NÃO
+--  dá acesso aos dados sem login.
 -- ============================================================
 
 -- ---------- Tabela de pendências ----------
@@ -46,17 +48,29 @@ create table if not exists public.opcoes (
 );
 
 -- ---------- Perfis e controle de acesso ----------
--- Cada conta tem um perfil. O administrador libera ou bloqueia o acesso
--- dos demais usuários. Usuários liberados têm acesso somente leitura.
+-- Cada conta tem um perfil. A conta principal (administrador) escolhe o
+-- nível de acesso de cada usuário no menu "☰ Ações → 👥 Gerenciar acessos":
+--   admin        → vê tudo, cadastra e gerencia os acessos dos outros
+--   editor       → vê, cadastra, edita e exclui as pendências
+--   visualizador → somente enxerga os dados (não altera nada)
 create table if not exists public.perfis (
   user_id uuid primary key references auth.users (id) on delete cascade,
   email text not null default '',
   nome text default '',
-  papel text not null default 'usuario' check (papel in ('admin', 'usuario')),
+  papel text not null default 'visualizador' check (papel in ('admin', 'editor', 'visualizador')),
   status text not null default 'pendente' check (status in ('pendente', 'liberado', 'bloqueado')),
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );
+
+-- Migração para bancos criados antes dos níveis de acesso:
+-- remove a regra antiga, converte perfis antigos ('usuario') em
+-- visualizador e libera os 3 níveis de acesso.
+alter table public.perfis drop constraint if exists perfis_papel_check;
+alter table public.perfis alter column papel set default 'visualizador';
+update public.perfis set papel = 'visualizador' where papel = 'usuario';
+alter table public.perfis add constraint perfis_papel_check
+  check (papel in ('admin', 'editor', 'visualizador'));
 
 create index if not exists perfis_papel_idx on public.perfis (papel);
 create index if not exists perfis_status_idx on public.perfis (status);
@@ -109,7 +123,7 @@ begin
     new.id,
     coalesce(new.email, ''),
     coalesce(new.raw_user_meta_data ->> 'nome', split_part(coalesce(new.email, ''), '@', 1)),
-    case when primeiro then 'admin' else 'usuario' end,
+    case when primeiro then 'admin' else 'visualizador' end,
     case when primeiro then 'liberado' else 'pendente' end
   )
   on conflict (user_id) do nothing;
@@ -150,6 +164,22 @@ as $$
   );
 $$;
 
+-- Quem pode cadastrar/editar/excluir: administrador ou editor liberado
+create or replace function public.pode_editar(uid uuid default auth.uid())
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.perfis
+    where user_id = uid
+      and status = 'liberado'
+      and papel in ('admin', 'editor')
+  );
+$$;
+
 create or replace function public.id_admin()
 returns uuid
 language sql
@@ -162,6 +192,31 @@ as $$
   order by criado_em asc
   limit 1;
 $$;
+
+-- Dados compartilhados: tudo que um editor cadastra passa a pertencer à
+-- conta principal (admin), para todos os usuários liberados enxergarem
+-- a mesma lista.
+create or replace function public.aplicar_dono_compartilhado()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not public.eh_admin() then
+    new.user_id := public.id_admin();
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists pendencias_dono on public.pendencias;
+create trigger pendencias_dono
+  before insert or update on public.pendencias
+  for each row execute function public.aplicar_dono_compartilhado();
+
+drop trigger if exists opcoes_dono on public.opcoes;
+create trigger opcoes_dono
+  before insert or update on public.opcoes
+  for each row execute function public.aplicar_dono_compartilhado();
 
 -- Cria perfis para contas que já existiam antes deste controle
 insert into public.perfis (user_id, email, nome)
@@ -192,15 +247,18 @@ $$;
 
 -- ============================================================
 --  SEGURANÇA (RLS)
---  - Administrador: vê e altera os próprios dados.
---  - Usuário liberado: vê somente os dados do administrador (leitura).
+--  - Administrador (admin): vê tudo, cadastra e gerencia os acessos.
+--  - Editor liberado: vê, cadastra, edita e exclui as pendências.
+--  - Visualizador liberado: somente enxerga os dados.
 --  - Pendente/bloqueado: não vê nem altera nada.
+--  Os dados cadastrados por editores pertencem à conta principal (admin),
+--  para todo mundo enxergar a mesma lista.
 -- ============================================================
 alter table public.pendencias enable row level security;
 alter table public.opcoes enable row level security;
 alter table public.perfis enable row level security;
 
--- Perfis: cada um vê o próprio; administrador vê todos e pode liberar/bloquear
+-- Perfis: cada um vê o próprio; administrador vê todos e pode alterar níveis
 drop policy if exists perfis_select on public.perfis;
 create policy perfis_select on public.perfis
   for select to authenticated
@@ -212,61 +270,92 @@ create policy perfis_update on public.perfis
   using (public.eh_admin())
   with check (public.eh_admin());
 
--- Pendências: leitura (administrador ou usuário liberado)
+-- Pendências: leitura — administrador vê tudo; liberados (visualizador ou
+-- editor) veem a lista compartilhada (da conta principal) + o que cadastraram
 drop policy if exists pendencias_select on public.pendencias;
 create policy pendencias_select on public.pendencias
   for select to authenticated
   using (
-    (auth.uid() = user_id and public.eh_admin())
-    or (public.perfil_liberado() and user_id = public.id_admin())
+    public.eh_admin()
+    or (
+      public.perfil_liberado()
+      and (user_id = public.id_admin() or auth.uid() = user_id)
+    )
   );
 
--- Pendências: inclusão (somente administrador)
+-- Pendências: inclusão — administrador ou editor liberado
 drop policy if exists pendencias_insert on public.pendencias;
 create policy pendencias_insert on public.pendencias
   for insert to authenticated
-  with check (public.eh_admin() and auth.uid() = user_id);
+  with check (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  );
 
--- Pendências: alteração (somente administrador)
+-- Pendências: alteração — administrador ou editor liberado
 drop policy if exists pendencias_update on public.pendencias;
 create policy pendencias_update on public.pendencias
   for update to authenticated
-  using (public.eh_admin() and auth.uid() = user_id)
-  with check (public.eh_admin() and auth.uid() = user_id);
+  using (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  )
+  with check (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  );
 
--- Pendências: exclusão (somente administrador)
+-- Pendências: exclusão — administrador ou editor liberado
 drop policy if exists pendencias_delete on public.pendencias;
 create policy pendencias_delete on public.pendencias
   for delete to authenticated
-  using (public.eh_admin() and auth.uid() = user_id);
+  using (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  );
 
--- Opções: leitura (administrador ou usuário liberado)
+-- Opções: leitura — administrador vê tudo; liberados veem as da conta principal
 drop policy if exists opcoes_select on public.opcoes;
 create policy opcoes_select on public.opcoes
   for select to authenticated
   using (
-    (auth.uid() = user_id and public.eh_admin())
-    or (public.perfil_liberado() and user_id = public.id_admin())
+    public.eh_admin()
+    or (
+      public.perfil_liberado()
+      and (user_id = public.id_admin() or auth.uid() = user_id)
+    )
   );
 
--- Opções: inclusão (somente administrador)
+-- Opções: inclusão — administrador ou editor liberado
 drop policy if exists opcoes_insert on public.opcoes;
 create policy opcoes_insert on public.opcoes
   for insert to authenticated
-  with check (public.eh_admin() and auth.uid() = user_id);
+  with check (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  );
 
--- Opções: alteração (somente administrador)
+-- Opções: alteração — administrador ou editor liberado
 drop policy if exists opcoes_update on public.opcoes;
 create policy opcoes_update on public.opcoes
   for update to authenticated
-  using (public.eh_admin() and auth.uid() = user_id)
-  with check (public.eh_admin() and auth.uid() = user_id);
+  using (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  )
+  with check (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  );
 
--- Opções: exclusão (somente administrador)
+-- Opções: exclusão — administrador ou editor liberado
 drop policy if exists opcoes_delete on public.opcoes;
 create policy opcoes_delete on public.opcoes
   for delete to authenticated
-  using (public.eh_admin() and auth.uid() = user_id);
+  using (
+    public.pode_editar()
+    and (auth.uid() = user_id or user_id = public.id_admin())
+  );
 
 -- ---------- Permissões para usuários logados ----------
 grant usage on schema public to authenticated;
@@ -275,6 +364,7 @@ grant select, insert, update, delete on public.opcoes to authenticated;
 grant select, update on public.perfis to authenticated;
 grant execute on function public.perfil_liberado(uuid) to authenticated;
 grant execute on function public.eh_admin(uuid) to authenticated;
+grant execute on function public.pode_editar(uuid) to authenticated;
 grant execute on function public.id_admin() to authenticated;
 
 -- Usuários não logados (anon) não recebem permissão: os dados ficam protegidos.

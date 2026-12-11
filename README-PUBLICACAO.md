@@ -49,7 +49,8 @@ O repositório deve se chamar `controledependencias` (é o que alimenta o site p
 - Ao **entrar na nuvem** (menu **☰ Ações → ☁ Entrar na nuvem**), o sistema:
   - na primeira vez, envia os dados deste navegador para a nuvem;
   - nos próximos acessos (mesmo em outro computador), baixa os dados da nuvem.
-- Cada alteração é reenviada automaticamente para a nuvem (somente pelo administrador).
+- Cada alteração é reenviada automaticamente para a nuvem (administrador ou
+  usuário com nível **cadastrar e editar**).
 - **☁ Sincronizar agora** baixa os dados da nuvem e substitui os deste navegador
   (uma cópia local é guardada antes).
 - **☁ Enviar dados para a nuvem** (menu, com login do administrador) envia a lista
@@ -60,16 +61,17 @@ O repositório deve se chamar `controledependencias` (é o que alimenta o site p
   automaticamente e um aviso é exibido.
 - Controle de acesso:
   - o primeiro usuário do banco se torna administrador (e entra liberado);
-  - o administrador libera ou bloqueia usuários no menu
-    **☰ Ações → 👥 Gerenciar acessos**;
-  - usuários **liberados** acessam o sistema em **somente leitura** (visualizam as
-    pendências; somente o administrador cadastra/edita/exclui);
+  - a conta principal (**👑 Administrador**) escolhe o **nível de cada usuário**
+    no menu **☰ Ações → 👥 Gerenciar acessos**:
+    - **Só visualizar**: enxerga as pendências, sem poder alterar nada;
+    - **Cadastrar e editar**: inclui, edita, exclui e importa CSV;
+    - **Aguardando liberação / Bloqueado**: não entra no sistema;
   - usuários **pendentes/bloqueados** veem a tela “Acesso não liberado”;
-  - ao liberar, o administrador deve aplicar o SQL com a tabela `public.perfis`
-    (ver `supabase-schema.sql`) e ajustar o e-mail do administrador, se necessário:
+  - para promover outro usuário a administrador, aplique no SQL Editor:
     `update public.perfis set papel = 'admin', status = 'liberado' where email = '...';`
-- O acesso é aplicado via RLS no Supabase, junto com os dados por usuário. A chave
-  `anon public` não dá acesso sem login.
+- O acesso é aplicado via RLS no Supabase: cada nível é respeitado pelo banco
+  (quem não pode escrever, não escreve). A chave `anon public` não dá acesso
+  sem login.
 - O sistema está configurado para **exigir login na nuvem**
   (`exigirLogin: true` em `supabase-config.js`): assim, **tudo que for
   cadastrado é salvo automaticamente na nuvem** (e não fica preso a um

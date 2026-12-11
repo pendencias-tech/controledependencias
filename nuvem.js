@@ -145,8 +145,16 @@
     return Boolean(perfil && perfil.papel === 'admin' && perfil.status === 'liberado');
   }
 
+  // Pode cadastrar/editar/excluir: administrador ou editor liberado
+  function podeEditar() {
+    return Boolean(
+      usuario && perfil && perfil.status === 'liberado' &&
+      (perfil.papel === 'admin' || perfil.papel === 'editor')
+    );
+  }
+
   function modoSomenteLeitura() {
-    return Boolean(usuario && perfil && perfil.status === 'liberado' && perfil.papel !== 'admin');
+    return Boolean(usuario && perfil && perfil.status === 'liberado' && !podeEditar());
   }
 
   function salvarPerfilCache(p) {
@@ -306,13 +314,13 @@
     }
 
     const precisaLogin = exigirLogin && Boolean(configurada);
-    const podeEditar = !usuario ? !precisaLogin : (liberado && !soLeitura);
+    const podeCadastrar = !usuario ? !precisaLogin : podeEditar();
 
     if (enviar) enviar.hidden = !usuario || !admin;
     if (acessos) acessos.hidden = !admin;
-    if (nova) nova.hidden = !podeEditar;
-    if (importar) importar.hidden = !podeEditar;
-    if (opcoesMenu) opcoesMenu.hidden = !podeEditar;
+    if (nova) nova.hidden = !podeCadastrar;
+    if (importar) importar.hidden = !podeCadastrar;
+    if (opcoesMenu) opcoesMenu.hidden = !podeCadastrar;
     if (sair) sair.hidden = !usuario;
 
     if (info) {
@@ -323,8 +331,10 @@
     if (badge) {
       if (usuario && liberado) {
         badge.hidden = false;
-        badge.textContent = admin ? '👑 Administrador' : '👁 Somente leitura';
-        badge.className = 'badge-acesso ' + (admin ? 'admin' : 'leitura');
+        badge.textContent = admin
+          ? '👑 Administrador'
+          : (soLeitura ? '👁 Somente leitura' : '✍️ Pode cadastrar');
+        badge.className = 'badge-acesso ' + (admin ? 'admin' : (soLeitura ? 'leitura' : 'editor'));
       } else {
         badge.hidden = true;
       }
@@ -602,7 +612,7 @@
 
   // Chamado pelo app.js sempre que os dados locais mudam
   function enviarPendencias(lista) {
-    if (!usuario || !ehAdmin()) return;
+    if (!usuario || !podeEditar()) return;
     marcarEnvioPendente();
     pendenciasPendentes = Array.isArray(lista) ? lista.slice() : [];
     definirStatus('enviando');
@@ -618,7 +628,7 @@
 
   // Chamado pelo app.js sempre que as opções mudam
   function enviarOpcoes(listaOpcoes) {
-    if (!usuario || !ehAdmin()) return;
+    if (!usuario || !podeEditar()) return;
     marcarOpcoesPendente();
     opcoesPendentes = listaOpcoes
       ? {
@@ -651,7 +661,7 @@
     idsNaNuvem = new Set(lista.map(p => p.id));
 
     const idsRemovidos = removidos.map(p => p.id).filter(Boolean);
-    if (idsRemovidos.length && ehAdmin()) {
+    if (idsRemovidos.length && podeEditar()) {
       // Exclui da nuvem para os repetidos não voltarem na próxima sincronização
       enfileirar(async () => {
         try {
@@ -717,9 +727,8 @@
     atualizarAreaApp();
     atualizarInterface();
 
-    // Usuários com acesso liberado (ou o administrador) continuam a sincronização
+    // Usuários com acesso liberado (administrador ou editor) continuam a sincronização
     const liberado = acessoLiberado();
-    const admin = ehAdmin();
 
     if (!liberado) {
       usuarioSincronizado = null;
@@ -742,7 +751,7 @@
       // Se este navegador tem alterações que não chegaram à nuvem
       // (por exemplo, feitas sem internet), elas têm prioridade — inclusive
       // quando a lista local ficou vazia porque o usuário excluiu tudo.
-      if (temEnvioPendente() && admin) {
+      if (temEnvioPendente() && podeEditar()) {
         idsNaNuvem = new Set(remotas.map(linha => linha.id));
         await enviarAgora(locais);
         const opc = await baixarOpcoesRemotas();
@@ -754,7 +763,7 @@
         return;
       }
 
-      if (!remotas.length && locais.length && admin) {
+      if (!remotas.length && locais.length && podeEditar()) {
         // Primeira conexão: sobe o que já existe neste navegador
         idsNaNuvem = new Set();
         await enviarAgora(locais);
@@ -765,19 +774,19 @@
         mostrarAviso(`${locais.length} pendência(s) deste navegador enviada(s) para a nuvem.`, 'ok');
       } else if (remotas.length) {
         // A nuvem é a fonte da verdade (dados do administrador para usuários liberados)
-        if (admin && locais.length) {
+        if (podeEditar() && locais.length) {
           try {
             localStorage.setItem('pendencias_backup_local', JSON.stringify(locais));
           } catch { /* sem espaço: segue */ }
         }
         const removidos = aplicarPendenciasRemotas(remotas);
         const opc = await baixarOpcoesRemotas();
-        if (opc && admin && temOpcoesPendente()) {
+        if (opc && podeEditar() && temOpcoesPendente()) {
           // Opções alteradas offline neste navegador têm prioridade sobre a nuvem
           await enviarOpcoesAgora();
         } else if (opc) {
           aplicarOpcoesRemotas(opc);
-        } else if (admin) {
+        } else if (podeEditar()) {
           await enviarOpcoesAgora();
         }
         usuarioSincronizado = usuario.id;
@@ -789,17 +798,17 @@
           'ok'
         );
       } else {
-        // Nuvem vazia: usuário comum não mantém dados locais antigos
-        if (!admin && locais.length) {
+        // Nuvem vazia: usuário sem permissão de escrita não mantém dados locais antigos
+        if (!podeEditar() && locais.length) {
           aplicarPendenciasRemotas([]);
         }
         const opc = await baixarOpcoesRemotas();
-        if (opc && admin && temOpcoesPendente()) {
+        if (opc && podeEditar() && temOpcoesPendente()) {
           // Opções alteradas offline neste navegador têm prioridade sobre a nuvem
           await enviarOpcoesAgora();
         } else if (opc) {
           aplicarOpcoesRemotas(opc);
-        } else if (admin) {
+        } else if (podeEditar()) {
           await enviarOpcoesAgora();
         }
         usuarioSincronizado = usuario.id;
@@ -836,7 +845,7 @@
 
       // Alterações feitas offline neste navegador vão PRIMEIRO para a nuvem:
       // assim nada que foi incluído se perde antes de baixar os dados.
-      if (ehAdmin() && temEnvioPendente()) {
+      if (podeEditar() && temEnvioPendente()) {
         idsNaNuvem = new Set(remotas.map(linha => linha.id));
         await enviarAgora(Array.isArray(pendencias) ? pendencias : []);
         remotas = await baixarPendenciasRemotas();
@@ -848,12 +857,12 @@
       const removidos = aplicarPendenciasRemotas(remotas);
 
       const opc = await baixarOpcoesRemotas();
-      if (opc && ehAdmin() && temOpcoesPendente()) {
+      if (opc && podeEditar() && temOpcoesPendente()) {
         // Opções alteradas offline neste navegador têm prioridade sobre a nuvem
         await enviarOpcoesAgora();
       } else if (opc) {
         aplicarOpcoesRemotas(opc);
-      } else if (ehAdmin()) {
+      } else if (podeEditar()) {
         await enviarOpcoesAgora();
       }
 
@@ -921,12 +930,14 @@
     }
   }
 
-  async function definirAcesso(userId, status) {
+  async function definirAcesso(userId, status, papel) {
     if (!ehAdmin()) return;
     if (!userId || userId === usuario.id) return;
 
     const c = criarCliente();
-    const { error } = await c.from('perfis').update({ status }).eq('user_id', userId);
+    const dados = { status };
+    if (papel) dados.papel = papel;
+    const { error } = await c.from('perfis').update(dados).eq('user_id', userId);
     if (error) {
       console.error('[nuvem] atualizar acesso', error);
       mostrarAviso(traduzirErro(error), 'erro');
@@ -942,25 +953,35 @@
         .maybeSingle();
 
       const nome = (alvo && alvo.email) || 'Usuário';
-      mostrarAviso(
-        status === 'liberado'
-          ? `${nome} foi liberado. Agora possui acesso ao sistema.`
-          : `${nome} teve o acesso bloqueado.`,
-        'ok'
-      );
+      let mensagem;
+      if (status === 'bloqueado') {
+        mensagem = `${nome} teve o acesso bloqueado.`;
+      } else if (status === 'pendente') {
+        mensagem = `${nome} está aguardando liberação.`;
+      } else if (papel === 'editor') {
+        mensagem = `${nome} pode cadastrar e editar pendências.`;
+      } else if (papel === 'visualizador') {
+        mensagem = `${nome} foi liberado somente para visualizar.`;
+      } else {
+        mensagem = `${nome} foi liberado. Agora possui acesso ao sistema.`;
+      }
+      mostrarAviso(mensagem, 'ok');
     } catch (erro) {
       console.warn('[nuvem] não foi possível identificar o usuário alterado', erro);
-      mostrarAviso(
-        status === 'liberado'
-          ? 'Acesso liberado com sucesso.'
-          : 'Acesso bloqueado com sucesso.',
-        'ok'
-      );
+      mostrarAviso('Acesso atualizado com sucesso.', 'ok');
     }
 
     await carregarListaAcessos();
     atualizarTelas();
     atualizarInterface();
+  }
+
+  // Chamado pelo select da lista de acessos. Valor = "status|papel"
+  function aplicarNivelAcesso(userId, valor) {
+    const partes = String(valor || '').split('|');
+    const status = partes[0] || 'pendente';
+    const papel = partes[1] || null;
+    return definirAcesso(userId, status, papel);
   }
 
   async function abrirAcessos() {
@@ -1004,28 +1025,52 @@
       return;
     }
 
-    el.innerHTML = lista.map(item => `
-      <div class="acesso-item">
-        <div class="acesso-info">
-          <span class="acesso-email">${escNuvem(item.email || 'sem e-mail')}</span>
-          <span class="acesso-status">${item.status === 'liberado' ? 'Acesso liberado' : (item.status === 'bloqueado' ? 'Acesso bloqueado' : 'Acesso pendente')}</span>
-        </div>
-        <div class="acesso-acoes">
-          ${item.papel === 'admin'
-            ? '<span class="acesso-selo">👑 Admin</span>'
-            : `
-              <button type="button" class="btn-acesso btn-liberar"
-                onclick="Nuvem.definirAcesso('${escNuvem(item.user_id)}', 'liberado')">
-                Liberar
-              </button>
-              <button type="button" class="btn-acesso btn-bloquear"
-                onclick="Nuvem.definirAcesso('${escNuvem(item.user_id)}', 'bloqueado')">
-                Bloquear
-              </button>
-            `}
-        </div>
-      </div>
-    `).join('');
+    const niveis = [
+      { valor: 'liberado|visualizador', texto: '👁 Liberado · só visualizar' },
+      { valor: 'liberado|editor', texto: '✍️ Liberado · cadastrar e editar' },
+      { valor: 'pendente|', texto: '⏳ Aguardando liberação' },
+      { valor: 'bloqueado|', texto: '🚫 Acesso bloqueado' },
+    ];
+
+    el.innerHTML = lista.map(item => {
+      // Conta principal: mostra o selo de administrador (sem alteração)
+      if (item.papel === 'admin') {
+        return `
+          <div class="acesso-item">
+            <div class="acesso-info">
+              <span class="acesso-email">${escNuvem(item.email || 'sem e-mail')}</span>
+              <span class="acesso-status">Conta principal · gerencia os acessos</span>
+            </div>
+            <div class="acesso-acoes">
+              <span class="acesso-selo">👑 Admin</span>
+            </div>
+          </div>`;
+      }
+
+      const nivelAtual = item.status === 'liberado'
+        ? 'liberado|' + (item.papel === 'editor' ? 'editor' : 'visualizador')
+        : (item.status === 'bloqueado' ? 'bloqueado|' : 'pendente|');
+      const rotulo = item.status === 'bloqueado'
+        ? 'Acesso bloqueado'
+        : item.status === 'pendente'
+          ? 'Aguardando liberação'
+          : (item.papel === 'editor' ? 'Cadastra e edita pendências' : 'Somente visualização');
+
+      return `
+        <div class="acesso-item">
+          <div class="acesso-info">
+            <span class="acesso-email">${escNuvem(item.email || 'sem e-mail')}</span>
+            <span class="acesso-status">${rotulo}</span>
+          </div>
+          <div class="acesso-acoes">
+            <select class="acesso-nivel"
+              aria-label="Nível de acesso de ${escNuvem(item.email || '')}"
+              onchange="Nuvem.aplicarNivelAcesso('${escNuvem(item.user_id)}', this.value)">
+              ${niveis.map(n => `<option value="${n.valor}"${n.valor === nivelAtual ? ' selected' : ''}>${n.texto}</option>`).join('')}
+            </select>
+          </div>
+        </div>`;
+    }).join('');
   }
 
   async function fecharAcessos() {
@@ -1144,7 +1189,7 @@
   // Quando a internet volta, reenvia automaticamente para a nuvem tudo que
   // ficou pendente (alterações feitas sem conexão)
   window.addEventListener('online', () => {
-    if (!usuario || !ehAdmin()) return;
+    if (!usuario || !podeEditar()) return;
     if (temEnvioPendente()) {
       mostrarAviso('Conexão restabelecida: enviando alterações para a nuvem...', 'ok');
       enviarPendencias(Array.isArray(pendencias) ? pendencias : []);
@@ -1170,6 +1215,7 @@
     fecharAcessos,
     fecharAcessosOverlay,
     definirAcesso,
+    aplicarNivelAcesso,
     carregarListaAcessos,
     atualizarAreaApp,
     atualizarInterface,
@@ -1177,6 +1223,7 @@
     perfilAtual: () => perfil,
     estaLiberado: () => acessoLiberado(),
     ehAdmin,
+    podeEditar,
     modoSomenteLeitura,
   };
 

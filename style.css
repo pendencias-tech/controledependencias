@@ -1548,6 +1548,7 @@ body.modo-detalhe .abas-principais { display: none; }
   color: #ffffff;
 }
 .badge-acesso.leitura { background: rgba(255, 255, 255, .16); }
+.badge-acesso.editor { background: rgba(255, 255, 255, .20); }
 .badge-acesso.admin { background: rgba(255, 255, 255, .24); }
 
 .acesso-pendente {
@@ -1605,7 +1606,19 @@ body.modo-detalhe .abas-principais { display: none; }
   overflow-wrap: anywhere;
 }
 .acesso-status { display: block; margin-top: 2px; font-size: 11px; color: var(--text-light); }
-.acesso-acoes { display: flex; flex-shrink: 0; gap: 6px; }
+.acesso-acoes { display: flex; flex-shrink: 0; gap: 6px; align-items: center; }
+.acesso-nivel {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 245px;
+}
+.acesso-nivel:focus { outline: none; border-color: var(--primary); }
 .btn-acesso {
   padding: 6px 10px;
   border: 0;
