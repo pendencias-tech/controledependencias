@@ -807,9 +807,11 @@ function renderizarDashboard() {
   const lista = filtrarDashboard(pendencias);
 
   const pago = somarOriginal(lista);
-  const devolvido = somarDevolvido(lista);
+  // Valor total das pendências: funciona mesmo quando valor original e
+  // líquido estão com o mesmo valor nos dados
+  const devolvido = lista.reduce((s, p) => s + valorDaPendencia(p), 0);
   const liquido = somarValores(lista);
-  const totalDevolucoes = lista.filter(ehDevolucao).length;
+  const totalDevolucoes = lista.length;
   const taxaDevolucao = percentual(devolvido, pago);
 
   const periodo = document.getElementById('dashboardPeriodo');
@@ -1314,10 +1316,10 @@ function renderizarTopFornecedores(lista) {
   if (!el) return;
 
   const mapa = new Map();
-  lista.filter(ehDevolucao).forEach(p => {
+  lista.forEach(p => {
     const nome = p.fornecedor || 'Sem fornecedor';
     const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0 };
-    atual.valor += devolucaoDe(p);
+    atual.valor += valorDaPendencia(p);
     atual.quantidade += 1;
     mapa.set(nome, atual);
   });
@@ -1376,10 +1378,10 @@ function renderizarDevolucoesPorBanco(lista) {
   if (!el) return;
 
   const mapa = new Map();
-  lista.filter(ehDevolucao).forEach(p => {
+  lista.forEach(p => {
     const nome = p.banco || 'Não informado';
     const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0 };
-    atual.valor += devolucaoDe(p);
+    atual.valor += valorDaPendencia(p);
     atual.quantidade += 1;
     mapa.set(nome, atual);
   });
@@ -1425,7 +1427,6 @@ function renderizarUltimasDevolucoes(lista) {
   if (!el) return;
 
   const ultimas = lista
-    .filter(ehDevolucao)
     .sort((a, b) => String(b.dataPagamento || '').localeCompare(String(a.dataPagamento || '')))
     .slice(0, 5);
 
@@ -1442,7 +1443,7 @@ function renderizarUltimasDevolucoes(lista) {
             <span class="ultima-nome">${esc(p.fornecedor || 'Sem fornecedor')}</span>
             <span class="ultima-meta">${p.dataPagamento ? esc(formatarData(p.dataPagamento)) : '—'}${p.banco ? ' · ' + esc(p.banco) : ''}</span>
           </span>
-          <span class="ultima-valor">${formatarMoedaStr(devolucaoDe(p))}</span>
+          <span class="ultima-valor">${formatarMoedaStr(valorDaPendencia(p))}</span>
         </button>
       `).join('')}
     </div>
