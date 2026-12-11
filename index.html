@@ -150,8 +150,8 @@
     <div class="dashboard-card card-filial">
       <div class="dashboard-card-header">
         <div>
-          <h3>Pendências por filial</h3>
-          <span class="dashboard-card-sub">Por responsável</span>
+          <h3>🏆 Ranking de responsáveis</h3>
+          <span class="dashboard-card-sub">Por valor das pendências · clique para ver as pendências</span>
         </div>
         <span class="dash-card-icone" aria-hidden="true">👤</span>
       </div>
@@ -472,6 +472,44 @@
 
     <div class="modal-footer">
       <button type="button" class="btn btn-primary" onclick="Nuvem.fecharAcessos()">Concluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PENDÊNCIAS DO RESPONSÁVEL (RANKING DO DASHBOARD) -->
+<div class="modal-overlay" id="modalResponsavel" onclick="fecharModalResponsavelOverlay(event)">
+  <div class="modal modal-responsavel">
+    <div class="modal-header">
+      <div>
+        <h2 id="modalResponsavelTitulo">👤 Responsável</h2>
+        <span class="modal-sub" id="modalResponsavelSub"></span>
+      </div>
+      <button type="button" class="modal-close" onclick="fecharModalResponsavel()" aria-label="Fechar">✕</button>
+    </div>
+
+    <div class="modal-resumo" id="modalResponsavelResumo"></div>
+
+    <div class="modal-corpo">
+      <div class="table-container">
+        <table aria-label="Pendências do responsável">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Nº Nota</th>
+              <th>Fornecedor</th>
+              <th>Data Pagto</th>
+              <th>Valor Original</th>
+              <th>Pendência</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="modalResponsavelLista"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary" onclick="fecharModalResponsavel()">Fechar</button>
     </div>
   </div>
 </div>

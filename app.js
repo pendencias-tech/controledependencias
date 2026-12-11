@@ -668,28 +668,12 @@ function filtrarSemMes(lista) {
 }
 
 function filtrarDashboard(lista) {
-  const f = getFiltros();
+  // O dashboard mostra TODAS as pendências: apenas o mês de referência
+  // escolhido no topo dele é aplicado. Os filtros da aba Lista
+  // (status/setor/banco/busca) NÃO escondem mais dados do dashboard.
   const mesDashboard = String(document.getElementById('filtroDashboardMes')?.value || '');
 
-  return lista.filter(p => {
-    if (mesDashboard && mesAno(p.dataPagamento) !== mesDashboard) return false;
-    if (f.status && p.status !== f.status) return false;
-    if (f.setor && p.setor !== f.setor) return false;
-    if (f.banco && p.banco !== f.banco) return false;
-    if (f.busca) {
-      const busca = normalizarBusca(f.busca);
-      const haystack = normalizarBusca([
-        p.fornecedor,
-        p.numeroNota,
-        p.af,
-        p.responsavel,
-        p.motivoPendencia,
-        p.banco,
-      ].join(' '));
-      if (!haystack.includes(busca)) return false;
-    }
-    return true;
-  });
+  return lista.filter(p => !mesDashboard || mesAno(p.dataPagamento) === mesDashboard);
 }
 
 // ---------- Renderizar ----------
@@ -1464,21 +1448,27 @@ function renderizarUltimasDevolucoes(lista) {
   };
 }
 
-// ---------- Devoluções por filial (responsável) ----------
+// ---------- Ranking de responsáveis (dashboard) ----------
 function renderizarDevolucoesPorFilial(lista) {
   const el = document.getElementById('graficoFilial');
   if (!el) return;
 
   const mapa = new Map();
-  lista.filter(ehDevolucao).forEach(p => {
+  lista.forEach(p => {
     const nome = p.responsavel || 'Sem responsável';
-    const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0 };
+    const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0, abertas: 0 };
     atual.valor += devolucaoDe(p);
     atual.quantidade += 1;
+    if (p.status !== 'Resolvido') atual.abertas += 1;
     mapa.set(nome, atual);
   });
 
-  const itens = Array.from(mapa.values()).sort((a, b) => b.valor - a.valor).slice(0, 6);
+  // Ranking completo: todos os responsáveis, do maior valor de pendência para o menor
+  const itens = Array.from(mapa.values()).sort((a, b) => {
+    if (b.valor !== a.valor) return b.valor - a.valor;
+    return b.quantidade - a.quantidade;
+  });
+
   if (!itens.length) {
     el.innerHTML = '<div class="grafico-vazio">Sem dados no período.</div>';
     return;
@@ -1489,28 +1479,98 @@ function renderizarDevolucoesPorFilial(lista) {
 
   el.innerHTML = `
     <div class="bancos-lista">
-      ${itens.map(item => `
-        <div class="banco-item" data-nome="${esc(item.nome)}">
+      ${itens.map((item, idx) => `
+        <div class="banco-item item-responsavel" data-nome="${esc(item.nome)}"
+          role="button" tabindex="0"
+          title="Clique para ver todas as pendências de ${esc(item.nome)}">
           <div class="banco-topo">
-            <span class="banco-nome">👤 ${esc(item.nome)}</span>
+            <span class="banco-nome"><span class="rank-numero">${idx + 1}º</span> 👤 ${esc(item.nome)}</span>
             <span class="banco-valor">${formatarMoedaStr(item.valor)}</span>
           </div>
           <div class="banco-trilha">
             <div class="banco-barra" style="width:${maximo ? Math.max((item.valor / maximo) * 100, 2) : 0}%"></div>
           </div>
           <div class="banco-rodape">
-            ${item.quantidade} pendência(s) · ${percentual(item.valor, total)}% do total
+            ${item.quantidade} pendência(s) · ${item.abertas} em aberto · ${percentual(item.valor, total)}% do total
           </div>
         </div>
       `).join('')}
     </div>
+    <div class="rank-dica">👆 Clique no nome para ver as pendências do responsável</div>
   `;
 
   el.onclick = (e) => {
-    const itemEl = e.target.closest('.banco-item');
+    const itemEl = e.target.closest('.item-responsavel');
     if (!itemEl) return;
-    abrirDetalheEmNovaGuia('responsavel', itemEl.dataset.nome, 'dashboard');
+    abrirPendenciasDoResponsavel(itemEl.dataset.nome);
   };
+  el.onkeydown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const itemEl = e.target.closest('.item-responsavel');
+    if (!itemEl) return;
+    e.preventDefault();
+    abrirPendenciasDoResponsavel(itemEl.dataset.nome);
+  };
+}
+
+// ---------- Modal: pendências de um responsável ----------
+function abrirPendenciasDoResponsavel(nome) {
+  const responsavel = String(nome || 'Sem responsável');
+  const lista = pendencias
+    .filter(p => (p.responsavel || 'Sem responsável') === responsavel)
+    .sort((a, b) => {
+      const porData = (b.dataPagamento || '').localeCompare(a.dataPagamento || '');
+      if (porData !== 0) return porData;
+      return (Number(b.numero) || 0) - (Number(a.numero) || 0);
+    });
+
+  const valorPendencias = lista.reduce((s, p) => s + devolucaoDe(p), 0);
+  const abertas = lista.filter(p => p.status !== 'Resolvido').length;
+  const resolvidas = lista.length - abertas;
+
+  const titulo = document.getElementById('modalResponsavelTitulo');
+  const sub = document.getElementById('modalResponsavelSub');
+  if (titulo) titulo.textContent = `👤 ${responsavel}`;
+  if (sub) sub.textContent = `${lista.length} pendência(s) · atualizado agora`;
+
+  const resumo = document.getElementById('modalResponsavelResumo');
+  if (resumo) {
+    resumo.innerHTML = [
+      kpiCard('total', 'Total de pendências', '📋', String(lista.length), 'Registros do responsável'),
+      kpiCard('abertas', 'Em aberto', '⏳', String(abertas), 'Ainda não resolvidas'),
+      kpiCard('resolvidas', 'Resolvidas', '✅', String(resolvidas), 'Já concluídas'),
+      kpiCard('valor', 'Valor das pendências', '🔄', formatarMoedaStr(valorPendencias), 'Soma das diferenças'),
+    ].join('');
+  }
+
+  const corpo = document.getElementById('modalResponsavelLista');
+  if (corpo) {
+    if (!lista.length) {
+      corpo.innerHTML = '<tr><td colspan="7" class="vazio-modal">Nenhuma pendência encontrada para este responsável.</td></tr>';
+    } else {
+      corpo.innerHTML = lista.map((p, idx) => `
+        <tr>
+          <td><span class="num">${p.numero || idx + 1}</span></td>
+          <td><span class="nota">${texto(p.numeroNota)}</span></td>
+          <td><span class="fornecedor-nome">${texto(p.fornecedor)}</span></td>
+          <td><span class="data">${formatarData(p.dataPagamento)}</span></td>
+          <td><span class="valor original">${formatarMoedaStr(p.valorOriginal)}</span></td>
+          <td><span class="valor ${ehDevolucao(p) ? 'valor-pendencia' : ''}">${formatarMoedaStr(devolucaoDe(p))}</span></td>
+          <td>${badgeStatusHTML(p)}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  document.getElementById('modalResponsavel')?.classList.add('aberto');
+}
+
+function fecharModalResponsavel() {
+  document.getElementById('modalResponsavel')?.classList.remove('aberto');
+}
+
+function fecharModalResponsavelOverlay(e) {
+  if (e.target.id === 'modalResponsavel') fecharModalResponsavel();
 }
 
 function renderizarTabela() {
