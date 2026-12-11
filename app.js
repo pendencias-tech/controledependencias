@@ -715,6 +715,13 @@ function devolucaoDe(p) {
   return Math.max(0, (Number(p.valorOriginal) || 0) - (Number(p.valorLiquido) || 0));
 }
 
+// Valor total de uma pendência: usa o maior valor registrado (original ou
+// líquido). Assim o ranking mostra o valor real mesmo quando os dois campos
+// estão com o mesmo valor nos dados.
+function valorDaPendencia(p) {
+  return Math.max(Number(p.valorOriginal) || 0, Number(p.valorLiquido) || 0);
+}
+
 function ehDevolucao(p) {
   return devolucaoDe(p) > 0;
 }
@@ -1457,7 +1464,7 @@ function renderizarDevolucoesPorFilial(lista) {
   lista.forEach(p => {
     const nome = p.responsavel || 'Sem responsável';
     const atual = mapa.get(nome) || { nome, valor: 0, quantidade: 0, abertas: 0 };
-    atual.valor += devolucaoDe(p);
+    atual.valor += valorDaPendencia(p);
     atual.quantidade += 1;
     if (p.status !== 'Resolvido') atual.abertas += 1;
     mapa.set(nome, atual);
@@ -1524,7 +1531,7 @@ function abrirPendenciasDoResponsavel(nome) {
       return (Number(b.numero) || 0) - (Number(a.numero) || 0);
     });
 
-  const valorPendencias = lista.reduce((s, p) => s + devolucaoDe(p), 0);
+  const valorPendencias = lista.reduce((s, p) => s + valorDaPendencia(p), 0);
   const abertas = lista.filter(p => p.status !== 'Resolvido').length;
   const resolvidas = lista.length - abertas;
 
@@ -1539,7 +1546,7 @@ function abrirPendenciasDoResponsavel(nome) {
       kpiCard('total', 'Total de pendências', '📋', String(lista.length), 'Registros do responsável'),
       kpiCard('abertas', 'Em aberto', '⏳', String(abertas), 'Ainda não resolvidas'),
       kpiCard('resolvidas', 'Resolvidas', '✅', String(resolvidas), 'Já concluídas'),
-      kpiCard('valor', 'Valor das pendências', '🔄', formatarMoedaStr(valorPendencias), 'Soma das diferenças'),
+      kpiCard('valor', 'Valor das pendências', '🔄', formatarMoedaStr(valorPendencias), 'Valor total das pendências'),
     ].join('');
   }
 
@@ -1555,7 +1562,7 @@ function abrirPendenciasDoResponsavel(nome) {
           <td><span class="fornecedor-nome">${texto(p.fornecedor)}</span></td>
           <td><span class="data">${formatarData(p.dataPagamento)}</span></td>
           <td><span class="valor original">${formatarMoedaStr(p.valorOriginal)}</span></td>
-          <td><span class="valor ${ehDevolucao(p) ? 'valor-pendencia' : ''}">${formatarMoedaStr(devolucaoDe(p))}</span></td>
+          <td><span class="valor ${valorDaPendencia(p) > 0 ? 'valor-pendencia' : ''}">${formatarMoedaStr(valorDaPendencia(p))}</span></td>
           <td>${badgeStatusHTML(p)}</td>
         </tr>
       `).join('');
