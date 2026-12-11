@@ -1585,9 +1585,22 @@ function renderizarTabela() {
   const corpo = document.getElementById('corpoTabela');
   const semDados = document.getElementById('semDados');
 
+  // Seleção múltipla: somente o administrador vê a coluna de marcar
+  const admin = ehAdminApp();
+  const thSelecao = document.getElementById('thSelecao');
+  if (thSelecao) thSelecao.hidden = !admin;
+  if (!admin) pendenciasSelecionadas.clear();
+
+  // Remove da seleção itens que não estão mais visíveis na lista
+  const visiveis = new Set(lista.map(p => p.id));
+  [...pendenciasSelecionadas].forEach(id => {
+    if (!visiveis.has(id)) pendenciasSelecionadas.delete(id);
+  });
+
   if (!lista.length) {
     corpo.innerHTML = '';
     semDados.style.display = 'block';
+    atualizarBarraMassa();
     return;
   }
   semDados.style.display = 'none';
@@ -1613,8 +1626,18 @@ function renderizarTabela() {
             <button type="button" class="btn-del" onclick="excluirPendencia('${idSeg}')" title="Excluir" aria-label="Excluir pendência">🗑</button>
           `;
 
+    const marcaSelecao = admin
+      ? `<td class="col-selecao">
+          <input type="checkbox" data-id="${esc(p.id)}"
+            ${pendenciasSelecionadas.has(p.id) ? 'checked' : ''}
+            aria-label="Selecionar pendência ${p.numero || idx + 1}"
+            onchange="alternarSelecao(this.dataset.id, this.checked)" />
+        </td>`
+      : '';
+
     return `
       <tr data-id="${esc(p.id)}">
+        ${marcaSelecao}
         <td><span class="num">${p.numero || idx + 1}</span></td>
         <td><span class="nota">${texto(p.numeroNota)}</span></td>
         <td><span class="nota">${texto(p.af)}</span></td>
@@ -1635,6 +1658,188 @@ function renderizarTabela() {
       </tr>
     `;
   }).join('');
+
+  atualizarBarraMassa();
+}
+
+// ============================================================
+//  SELEÇÃO MÚLTIPLA — EXCLUSIVO DO ADMINISTRADOR
+//  Marcar várias pendências de uma vez para editar ou excluir
+// ============================================================
+
+const pendenciasSelecionadas = new Set();
+
+function ehAdminApp() {
+  return Boolean(
+    window.Nuvem &&
+    typeof window.Nuvem.ehAdmin === 'function' &&
+    window.Nuvem.ehAdmin()
+  );
+}
+
+function atualizarBarraMassa() {
+  const barra = document.getElementById('barraMassa');
+  if (!barra) return;
+
+  const n = pendenciasSelecionadas.size;
+  barra.hidden = !(ehAdminApp() && n > 0);
+
+  const contagem = document.getElementById('massaContagem');
+  if (contagem) {
+    contagem.textContent = n === 1
+      ? '1 pendência selecionada'
+      : `${n} pendências selecionadas`;
+  }
+}
+
+function atualizarCabecalhoSelecao() {
+  const todas = document.getElementById('selectAll');
+  if (!todas) return;
+
+  const visiveis = filtrar(pendencias);
+  const marcadas = visiveis.filter(p => pendenciasSelecionadas.has(p.id)).length;
+  todas.checked = visiveis.length > 0 && marcadas === visiveis.length;
+  todas.indeterminate = marcadas > 0 && marcadas < visiveis.length;
+}
+
+function alternarSelecao(id, marcado) {
+  if (!ehAdminApp()) return;
+  if (marcado) pendenciasSelecionadas.add(id);
+  else pendenciasSelecionadas.delete(id);
+
+  atualizarCabecalhoSelecao();
+  atualizarBarraMassa();
+}
+
+function alternarTodas(marcado) {
+  if (!ehAdminApp()) return;
+  const visiveis = filtrar(pendencias);
+  visiveis.forEach(p => {
+    if (marcado) pendenciasSelecionadas.add(p.id);
+    else pendenciasSelecionadas.delete(p.id);
+  });
+  renderizarTabela();
+}
+
+function limparSelecao() {
+  pendenciasSelecionadas.clear();
+  const todas = document.getElementById('selectAll');
+  if (todas) { todas.checked = false; todas.indeterminate = false; }
+  renderizarTabela();
+}
+
+// ---------- Excluir várias de uma vez ----------
+function excluirSelecionadas() {
+  if (!ehAdminApp()) {
+    mostrarAvisoApp('Apenas o administrador pode excluir várias pendências de uma vez.', 'erro');
+    return;
+  }
+  const n = pendenciasSelecionadas.size;
+  if (!n) return;
+
+  const ok = confirm(
+    `Excluir ${n === 1 ? 'a pendência selecionada' : `as ${n} pendências selecionadas`}?` +
+    '\n\nEssa ação não pode ser desfeita.'
+  );
+  if (!ok) return;
+
+  const lista = pendencias.filter(p => !pendenciasSelecionadas.has(p.id));
+  if (!salvarDados(lista)) return;
+
+  pendenciasSelecionadas.clear();
+  mostrarAvisoApp(`${n} pendência(s) excluída(s) com sucesso.`, 'ok');
+  renderizar();
+}
+
+// ---------- Editar várias de uma vez ----------
+function abrirEdicaoMassa() {
+  if (!ehAdminApp()) {
+    mostrarAvisoApp('Apenas o administrador pode editar várias pendências de uma vez.', 'erro');
+    return;
+  }
+  if (!pendenciasSelecionadas.size) return;
+
+  const campo = document.getElementById('massaCampo');
+  if (campo) campo.value = 'responsavel';
+  atualizarSugestoesMassa();
+  atualizarCampoMassa();
+  document.getElementById('modalEdicaoMassa')?.classList.add('aberto');
+}
+
+function fecharEdicaoMassa() {
+  document.getElementById('modalEdicaoMassa')?.classList.remove('aberto');
+}
+
+function fecharEdicaoMassaOverlay(e) {
+  if (e.target.id === 'modalEdicaoMassa') fecharEdicaoMassa();
+}
+
+function atualizarSugestoesMassa() {
+  const dl = document.getElementById('massaSugestoes');
+  if (!dl) return;
+
+  const nomes = Array.from(new Set(
+    pendencias
+      .map(p => String(p.responsavel || '').trim())
+      .filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  dl.innerHTML = nomes.map(n => `<option value="${esc(n)}"></option>`).join('');
+}
+
+function atualizarCampoMassa() {
+  const campo = document.getElementById('massaCampo')?.value || 'responsavel';
+  const input = document.getElementById('massaValorTexto');
+  const select = document.getElementById('massaValorSelect');
+  if (!input || !select) return;
+
+  if (campo === 'responsavel') {
+    input.hidden = false;
+    select.hidden = true;
+    input.value = '';
+    input.placeholder = 'Ex: GIOVANE';
+  } else {
+    input.hidden = true;
+    select.hidden = false;
+    const grupo = campo === 'setor' ? 'setores' : campo === 'banco' ? 'bancos' : 'status';
+    const valores = [...(opcoes[grupo] || []), ...valoresEmUso(grupo)];
+    preencherSelect('massaValorSelect', valores, '', 'Selecione...');
+  }
+}
+
+function aplicarEdicaoMassa() {
+  if (!ehAdminApp()) {
+    mostrarAvisoApp('Apenas o administrador pode editar várias pendências de uma vez.', 'erro');
+    return;
+  }
+
+  const campo = document.getElementById('massaCampo')?.value || 'responsavel';
+  const ehTexto = campo === 'responsavel';
+  const valorEl = document.getElementById(ehTexto ? 'massaValorTexto' : 'massaValorSelect');
+  const valor = String(valorEl?.value || '').trim();
+
+  if (!valor) {
+    mostrarAvisoApp('Informe o novo valor para aplicar nas pendências selecionadas.', 'alerta');
+    return;
+  }
+
+  const n = pendenciasSelecionadas.size;
+  const rotulo = { responsavel: 'Responsável', status: 'Status', setor: 'Setor', banco: 'Banco' }[campo] || campo;
+
+  const ok = confirm(
+    `Alterar ${rotulo} de ${n === 1 ? '1 pendência' : `${n} pendências`} para "${valor}"?`
+  );
+  if (!ok) return;
+
+  const lista = pendencias.map(p =>
+    pendenciasSelecionadas.has(p.id) ? { ...p, [campo]: valor } : p
+  );
+  if (!salvarDados(lista)) return;
+
+  fecharEdicaoMassa();
+  pendenciasSelecionadas.clear();
+  mostrarAvisoApp(`${rotulo} atualizado em ${n} pendência(s).`, 'ok');
+  renderizar();
 }
 
 function badgeStatusHTML(p) {

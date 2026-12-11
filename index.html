@@ -248,11 +248,25 @@
 <!-- TABS DE MESES -->
 <div class="meses-tabs" id="mesesTabs"></div>
 
+<!-- BARRA DE AÇÕES EM MASSA (SOMENTE ADMINISTRADOR) -->
+<div class="barra-massa" id="barraMassa" hidden>
+  <span class="massa-contagem" id="massaContagem">0 pendência(s) selecionada(s)</span>
+  <div class="massa-acoes">
+    <button type="button" class="btn-massa btn-massa-editar" onclick="abrirEdicaoMassa()">✏️ Editar</button>
+    <button type="button" class="btn-massa btn-massa-excluir" onclick="excluirSelecionadas()">🗑 Excluir</button>
+    <button type="button" class="btn-massa btn-massa-cancelar" onclick="limparSelecao()">✖ Limpar seleção</button>
+  </div>
+</div>
+
 <!-- TABELA -->
 <div class="table-container">
   <table id="tabelaPendencias">
     <thead>
       <tr>
+        <th class="col-selecao" id="thSelecao" hidden>
+          <input type="checkbox" id="selectAll" aria-label="Selecionar todas as pendências visíveis"
+            onchange="alternarTodas(this.checked)" />
+        </th>
         <th>#</th>
         <th>Nº Nota</th>
         <th>AF</th>
@@ -510,6 +524,42 @@
 
     <div class="modal-footer">
       <button type="button" class="btn btn-primary" onclick="fecharModalResponsavel()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDIÇÃO EM MASSA (SOMENTE ADMINISTRADOR) -->
+<div class="modal-overlay" id="modalEdicaoMassa" onclick="fecharEdicaoMassaOverlay(event)">
+  <div class="modal modal-pequeno">
+    <div class="modal-header">
+      <h2>✏️ Editar pendências selecionadas</h2>
+      <button type="button" class="modal-close" onclick="fecharEdicaoMassa()" aria-label="Fechar">✕</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="form-grupo">
+        <label>Campo para alterar</label>
+        <select id="massaCampo" onchange="atualizarCampoMassa()">
+          <option value="responsavel">Responsável</option>
+          <option value="status">Status</option>
+          <option value="setor">Setor</option>
+          <option value="banco">Banco</option>
+        </select>
+      </div>
+
+      <div class="form-grupo">
+        <label>Novo valor</label>
+        <input type="text" id="massaValorTexto" placeholder="Ex: GIOVANE" list="massaSugestoes" />
+        <select id="massaValorSelect" hidden></select>
+        <small class="form-ajuda" id="massaAjuda">O valor será aplicado em todas as pendências selecionadas.</small>
+      </div>
+    </div>
+
+    <datalist id="massaSugestoes"></datalist>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="fecharEdicaoMassa()">Cancelar</button>
+      <button type="button" class="btn btn-primary" onclick="aplicarEdicaoMassa()">Aplicar</button>
     </div>
   </div>
 </div>

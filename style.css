@@ -717,6 +717,62 @@ body {
   .modal-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* ===== SELEÇÃO MÚLTIPLA (SOMENTE ADMINISTRADOR) ===== */
+.col-selecao {
+  width: 38px;
+  text-align: center;
+  padding-left: 12px;
+  padding-right: 4px;
+}
+.col-selecao input {
+  width: 16px;
+  height: 16px;
+  accent-color: #f97316;
+  cursor: pointer;
+}
+
+.barra-massa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 32px -4px;
+  padding: 10px 14px;
+  background: rgba(249, 115, 22, .12);
+  border: 1px solid rgba(249, 115, 22, .45);
+  border-radius: 10px;
+}
+.barra-massa[hidden] { display: none; }
+.massa-contagem {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+.massa-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-massa {
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.btn-massa-editar { background: #f97316; color: #ffffff; }
+.btn-massa-editar:hover { background: #ea580c; }
+.btn-massa-excluir { background: #dc2626; color: #ffffff; }
+.btn-massa-excluir:hover { background: #b91c1c; }
+.btn-massa-cancelar {
+  background: var(--border);
+  color: var(--text);
+}
+.btn-massa-cancelar:hover { background: var(--text-light); color: #ffffff; }
+
+@media (max-width: 760px) {
+  .barra-massa { margin: 12px 16px -4px; }
+}
+
 /* ===== TABS DE MESES ===== */
 .meses-tabs {
   display: flex;
